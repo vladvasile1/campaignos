@@ -16,11 +16,13 @@ DeliverableState = Literal[
 PublishMode = Literal["festival_page", "creator_collab"]
 FindingStatus = Literal["PASS", "WARN", "FAIL"]
 ApproveAction = Literal["approve", "request_changes"]
+ReviewActorRole = Literal["agency", "brand"]
+BrandReviewStatus = Literal["APPROVED", "REJECTED"]
 
 
 class SampleComment(BaseModel):
     text: str
-    likes: int = 0
+    likes: int | None = None
 
 
 class PostData(BaseModel):
@@ -29,13 +31,28 @@ class PostData(BaseModel):
     posted_at: str = ""
     caption: str = ""
     audio_track: str = ""
-    views: int = 0
-    likes: int = 0
-    comments_count: int = 0
-    shares: int = 0
+    views: int | None = None
+    likes: int | None = None
+    comments_count: int | None = None
+    shares: int | None = None
     sample_comments: list[SampleComment] = Field(
         default_factory=list
     )
+
+class CreatorProfiling(BaseModel):
+    run_id: str = ""
+    status: Literal[
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+    ] = "pending"
+    updated_at: str = ""
+    posts_count: int = 0
+    videos_analyzed: int = 0
+    transcripts_count: int = 0
+    warnings: list[str] = Field(default_factory=list)
 
 
 class CreatorProfileData(BaseModel):
@@ -52,6 +69,7 @@ class CreatorProfileData(BaseModel):
     tone_of_voice: str | None = None
     brand_fit_tags: list[str] = Field(default_factory=list)
     rate_card_eur: float | None = None
+    profiling: CreatorProfiling | None = None
 
 
 ProfileData = CreatorProfileData
@@ -91,18 +109,18 @@ CreatorPostResponse = CreatorPostOut
 
 
 class AgencyBrief(BaseModel):
-    min_avg_views: int = 100000
-    min_engagement_rate: float = 4.0
-    strategic_summary: str
-    target_audience: str
-    desired_vibe: str
+    min_avg_views: int = Field(default=0, ge=0)
+    min_engagement_rate: float = Field(default=0.0, ge=0)
+    strategic_summary: str = ""
+    target_audience: str = ""
+    desired_vibe: str = ""
     target_keywords: list[str] = Field(default_factory=list)
     objectives: list[str] = Field(default_factory=list)
     brand_safety_notes: str = ""
 
 
 class CreatorBrief(BaseModel):
-    execution_summary: str
+    execution_summary: str = ""
     brief_5_points: list[str] = Field(default_factory=list)
     mandatory_rules: list[str] = Field(default_factory=list)
     caption_template: str = ""
@@ -110,10 +128,10 @@ class CreatorBrief(BaseModel):
 
 
 class BriefParseOutput(BaseModel):
-    brand_name: str
-    title: str
-    budget_eur: int = 10000
-    deadline_date: str = "2026-12-20"
+    brand_name: str = ""
+    title: str = ""
+    budget_eur: int = 0
+    deadline_date: str = ""
     agency_brief: AgencyBrief
     creator_brief: CreatorBrief
 
@@ -150,7 +168,11 @@ class CampaignOut(BaseModel):
 class AssignmentData(BaseModel):
     publish_mode: PublishMode = "festival_page"
     format: str = "Reel"
-    fee_eur: int = 2500
+    fee_eur: int | None = None
+    creator_is_oauth_live: bool | None = None
+    creator_selected: bool = False
+    brief_sent_at: str | None = None
+    creator_brief_snapshot: dict[str, Any] | None = None
     match_score: int = 0
     match_reason: str = ""
 
@@ -177,8 +199,11 @@ class AuditResult(BaseModel):
 
 
 class ApprovalData(BaseModel):
-    approval_hash: str
-    approved_at: str
+    brand_status: BrandReviewStatus | None = None
+    reviewed_by: ReviewActorRole | None = None
+    reviewed_at: str | None = None
+    approval_hash: str | None = None
+    approved_at: str | None = None
     review_comment: str = ""
 
 
@@ -216,6 +241,7 @@ class AuditDeliverableResponse(BaseModel):
 
 class ApproveDeliverableRequest(BaseModel):
     action: ApproveAction
+    actor_role: ReviewActorRole = "agency"
     review_comment: str = ""
     live_url: str | None = None
 
@@ -224,6 +250,24 @@ class ApproveDeliverableResponse(BaseModel):
     deliverable_id: str
     new_state: DeliverableState
     approval_data: dict[str, Any] | None = None
+
+
+class SubmitLiveLinkRequest(BaseModel):
+    live_url: str
+
+
+class SubmitLiveLinkResponse(BaseModel):
+    deliverable_id: str
+    new_state: DeliverableState
+    submission_data: dict[str, Any]
+    live_audit_result: dict[str, Any]
+    live_stats: dict[str, Any]
+
+
+class LiveStatsResponse(BaseModel):
+    deliverable_id: str
+    live_url: str
+    live_stats: dict[str, Any]
 
 
 class AuditLogOut(BaseModel):
@@ -254,3 +298,30 @@ class HealthResponse(BaseModel):
 class DemoResetResponse(BaseModel):
     status: str = "reset_ok"
     default_slug: str
+
+class SendCreatorBriefRequest(BaseModel):
+    fee_eur: int | None = Field(
+        default=None,
+        ge=0,
+        strict=True,
+    )
+
+
+class CreatorCampaignBriefOut(BaseModel):
+    id: str
+    slug: str
+    brand_name: str
+    title: str
+    deadline_date: str
+    creator_brief: dict[str, Any]
+
+
+class CreatorAssignmentOut(BaseModel):
+    campaign: CreatorCampaignBriefOut
+    deliverable: DeliverableOut
+
+
+class CreatorAssignmentsResponse(BaseModel):
+    assignments: list[CreatorAssignmentOut] = Field(
+        default_factory=list
+    )

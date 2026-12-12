@@ -153,6 +153,38 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
+def ensure_demo_roster(session: Session) -> int:
+    """
+    Merge demo creators & posts from roster_demo.json without deleting
+    any live OAuth creators (e.g. @marian.ilie23) already in the database.
+    Returns the number of demo creators merged.
+    """
+    roster = json.loads(
+        (SEED_DIR / "roster_demo.json").read_text(encoding="utf-8")
+    )
+    for item in roster:
+        session.merge(
+            Creator(
+                id=item["id"],
+                handle=item["handle"],
+                name=item["name"],
+                is_oauth_live=bool(item.get("is_oauth_live", False)),
+                profile_data=item["profile_data"],
+                created_at=item.get("created_at") or utc_now_iso(),
+            )
+        )
+        for post in item.get("posts", []):
+            session.merge(
+                CreatorPost(
+                    id=post["id"],
+                    creator_id=item["id"],
+                    post_data=post["post_data"],
+                )
+            )
+    session.commit()
+    return len(roster)
+
+
 def init_db(seed_if_empty: bool = True) -> None:
     SQLModel.metadata.create_all(engine)
 
@@ -164,6 +196,12 @@ def init_db(seed_if_empty: bool = True) -> None:
 
             if existing_creator is None:
                 seed_demo_data(session, force_reset=False)
+            else:
+                existing_demo_creator = session.exec(
+                    select(Creator).where(Creator.is_oauth_live == False)  # noqa: E712
+                ).first()
+                if existing_demo_creator is None:
+                    ensure_demo_roster(session)
 
 
 def build_default_demo_campaign() -> dict[str, Any]:

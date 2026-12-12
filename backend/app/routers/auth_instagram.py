@@ -5,7 +5,7 @@ from html import escape
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
@@ -15,7 +15,11 @@ from app.services.instagram_client import (
     MetaApiError,
     MetaConfigError,
     get_authorization_url,
-    import_instagram_profiles,
+    import_instagram_session,
+)
+from app.services.creator_profiling import (
+    new_profiling_state,
+    profile_instagram_creator,
 )
 
 
@@ -111,6 +115,7 @@ def instagram_login():
 @router.get("/callback")
 def instagram_callback(
     request: Request,
+    background_tasks: BackgroundTasks,
     session: SessionDependency,
     code: str | None = None,
     state: str | None = None,
@@ -143,7 +148,7 @@ def instagram_callback(
         )
 
     try:
-        profiles = import_instagram_profiles(code)
+        profiles, access_token = import_instagram_session(code)
 
     except MetaConfigError:
         return error_response(
@@ -172,10 +177,12 @@ def instagram_callback(
         )
 
     creator_ids = []
+    profiling_jobs = []
 
     try:
         for profile in profiles:
             creator_id = f"cr_ig_{profile['id']}"
+            run_id = secrets.token_hex(16)
             creator = session.get(Creator, creator_id)
 
             defaults = {
@@ -215,6 +222,7 @@ def instagram_callback(
                 "platform": "instagram",
                 "bio": profile.get("biography"),
                 "followers": followers,
+                "profiling": new_profiling_state(run_id),
             }
 
             username = str(profile["username"]).lstrip("@")
@@ -236,6 +244,11 @@ def instagram_callback(
 
             session.add(creator)
             creator_ids.append(creator_id)
+            profiling_jobs.append((
+                creator_id,
+                profile["id"],
+                run_id,
+            ))
 
         session.commit()
 
@@ -248,6 +261,14 @@ def instagram_callback(
             "Reia asocierea din aplicație.",
             status_code=500,
         )
+    for creator_id, account_id, run_id in profiling_jobs:
+        background_tasks.add_task(
+            profile_instagram_creator,
+            creator_id,
+            account_id,
+            access_token,
+            run_id,
+        )
 
     query = urlencode({
         "oauth_status": "connected",
@@ -258,5 +279,6 @@ def instagram_callback(
         RedirectResponse(
             f"{CREATOR_PAGE}?{query}",
             status_code=302,
+            background=background_tasks,
         )
     )

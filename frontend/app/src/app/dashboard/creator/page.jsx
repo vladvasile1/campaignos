@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   usePathname,
   useRouter,
@@ -14,8 +14,9 @@ import {
 } from "@/lib/api";
 
 import RoleSwitcher from "@/components/shared/RoleSwitcher";
-
+import CreatorBriefList from "@/components/creator/CreatorBriefList";
 import InstagramConnectCard from "@/components/creator/InstagramConnectCard";
+
 
 function format_number(value, suffix = "") {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -41,6 +42,12 @@ function safe_permalink(value) {
   } catch {
     return null;
   }
+}
+
+function format_publish_mode(mode) {
+  if (mode === "festival_page") return "Publicare pe Pagina Festival / Brand";
+  if (mode === "creator_collab") return "Collab pe profilul Creatorului";
+  return mode || "—";
 }
 
 function MetricCard({ label, value }) {
@@ -77,33 +84,93 @@ function CreatorDashboard() {
   const [creator, set_creator] = useState(null);
   const [posts, set_posts] = useState([]);
   const [loading, set_loading] = useState(true);
-  const [error, set_error] = useState("");
-  const [reload_key, set_reload_key] = useState(0);
+const [error, set_error] = useState("");
+const [reload_key, set_reload_key] = useState(0);
+
+useEffect(() => {
+  const controller = new AbortController();
+
+  async function load_workspace() {
+    set_loading(true);
+    set_error("");
+    set_creator(null);
+    set_posts([]);
+
+    try {
+      const roster = await get_creators({
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      const roster_list = roster.creators || [];
+      set_creators(roster_list);
+
+      const selected_creator = requested_creator_id
+        ? roster_list.find((item) => item.id === requested_creator_id)
+        : roster_list.find((item) => item.is_oauth_live) ||
+          roster_list[0];
+
+      if (requested_creator_id && !selected_creator) {
+        throw new Error("Creatorul selectat nu a fost găsit.");
+      }
+
+      if (!selected_creator) return;
+
+      const detail = await get_creator(selected_creator.id, {
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      set_creator(detail.creator);
+      set_posts(detail.posts || []);
+    } catch (request_error) {
+      if (
+        controller.signal.aborted ||
+        request_error.name === "AbortError"
+      ) {
+        return;
+      }
+
+      set_error(
+        request_error.message || "Profilul nu a putut fi încărcat."
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        set_loading(false);
+      }
+    }
+  }
+
+  load_workspace();
+
+  return () => controller.abort();
+}, [requested_creator_id, reload_key]);
+
+    const active_creator_id = creator?.id;
+  const profiling_status = creator?.profile_data?.profiling?.status;
+  const profiling_run_id = creator?.profile_data?.profiling?.run_id;
 
   useEffect(() => {
-    const controller = new AbortController();
+    if (
+      USE_MOCK ||
+      !active_creator_id ||
+      !["pending", "running"].includes(profiling_status)
+    ) {
+      return;
+    }
 
-    async function load_profile() {
-      set_loading(true);
-      set_error("");
-      set_creator(null);
-      set_posts([]);
+    const controller = new AbortController();
+    let busy = false;
+
+    const timer = setInterval(async () => {
+      if (busy) return;
+
+      busy = true;
 
       try {
-        const roster = await get_creators({
-          signal: controller.signal,
-        });
-
-        if (controller.signal.aborted) return;
-
-        set_creators(roster.creators);
-
-        const creator_id =
-          requested_creator_id || roster.creators[0]?.id;
-
-        if (!creator_id) return;
-
-        const detail = await get_creator(creator_id, {
+        const detail = await get_creator(active_creator_id, {
           signal: controller.signal,
         });
 
@@ -111,44 +178,49 @@ function CreatorDashboard() {
 
         set_creator(detail.creator);
         set_posts(detail.posts);
-      } catch (request_error) {
-        if (
-          controller.signal.aborted ||
-          request_error.name === "AbortError"
-        ) {
-          return;
-        }
-
-        set_error(
-          "Profilul nu a putut fi încărcat. Verifică selecția sau încearcă din nou."
-        );
+      } catch {
+        // Păstrăm datele afișate și reîncercăm la următorul interval.
       } finally {
-        if (!controller.signal.aborted) {
-          set_loading(false);
-        }
+        busy = false;
       }
-    }
+    }, 5000);
 
-    load_profile();
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [
+    active_creator_id,
+    profiling_status,
+    profiling_run_id,
+    requested_creator_id,
+    reload_key,
+  ]);
 
-    return () => controller.abort();
-  }, [requested_creator_id, reload_key]);
+ const featured_creators = useMemo(
+  () =>
+    creators.filter(
+      (item) => item.is_oauth_live || item.id === creator?.id
+    ),
+  [creators, creator?.id]
+);
 
-  function refresh_profile() {
-    set_reload_key((value) => value + 1);
-  }
+function refresh_profile() {
+  set_reload_key((value) => value + 1);
+}
 
-  function select_creator(event) {
-    const creator_id = event.target.value;
+function switch_to_creator(creator_id) {
+  if (!creator_id) return;
 
-    if (!creator_id) return;
+  router.replace(
+    `${pathname}?creator_id=${encodeURIComponent(creator_id)}`,
+    { scroll: false }
+  );
+}
 
-    router.replace(
-      `${pathname}?creator_id=${encodeURIComponent(creator_id)}`,
-      { scroll: false }
-    );
-  }
-
+function select_creator(event) {
+  switch_to_creator(event.target.value);
+}
   const selected_creator_id =
     creator?.id ||
     (creators.some((item) => item.id === requested_creator_id)
@@ -165,6 +237,8 @@ function CreatorDashboard() {
     .join("")
     .toUpperCase();
 
+
+
   return (
     <div className="space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-5">
@@ -173,11 +247,12 @@ function CreatorDashboard() {
             Spațiul creatorului
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
-            Profilul tău
+            Briefurile și profilul tău
           </h1>
           <p className="mt-2 text-slate-400">
-            Identitate, performanță și potrivire pentru campanii.
-          </p>
+  Consultă briefurile trimise de agenție și selectează unul
+  pentru a vedea instrucțiunile și a încărca videoclipul.
+</p>
         </div>
 
         <button
@@ -200,32 +275,95 @@ function CreatorDashboard() {
         is_connected={creator?.is_oauth_live === true}
       />
 
+            {profile.profiling && (
+        <section
+          role="status"
+          className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-5"
+        >
+          <h2 className="font-semibold text-violet-200">
+            {{
+              pending: "Analiza profilului este programată",
+              running: "Se analizează conținutul creatorului…",
+              completed: "Profilarea AI este finalizată",
+              partial: "Profilarea AI este finalizată cu date parțiale",
+              failed: "Profilarea AI nu a fost finalizată",
+            }[profile.profiling.status]}
+          </h2>
+
+          <p className="mt-2 text-sm text-slate-400">
+            {profile.profiling.posts_count} postări preluate ·{" "}
+            {profile.profiling.videos_analyzed} videoclipuri analizate ·{" "}
+            {profile.profiling.transcripts_count} transcrieri incluse
+          </p>
+
+          {profile.profiling.status === "partial" && (
+            <p className="mt-3 text-sm text-amber-200">
+              Unele statistici, comentarii sau materiale video nu au
+              fost disponibile. Profilul folosește datele accesibile.
+            </p>
+          )}
+
+          {profile.profiling.status === "failed" && (
+            <p className="mt-3 text-sm text-amber-200">
+              Reasociază contul Instagram pentru a relua analiza.
+            </p>
+          )}
+        </section>
+      )}
+
       {creators.length > 0 && (
-        <div className="max-w-md">
-          <label
-            htmlFor="creator_selector"
-            className="mb-2 block text-sm text-slate-400"
-          >
-            Creator
-          </label>
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="max-w-lg">
+            <label
+              htmlFor="creator_selector"
+              className="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Creator activ
+            </label>
 
-          <select
-            id="creator_selector"
-            value={selected_creator_id}
-            onChange={select_creator}
-            disabled={loading}
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white outline-none focus:border-violet-500"
-          >
-            <option value="" disabled>
-              Selectează un creator
-            </option>
-
-            {creators.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {item.handle}
+            <select
+              id="creator_selector"
+              value={selected_creator_id}
+              onChange={select_creator}
+              disabled={loading}
+              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white outline-none focus:border-violet-500"
+            >
+              <option value="" disabled>
+                Selectează un creator
               </option>
-            ))}
-          </select>
+
+        {creators.map((item) => (
+  <option key={item.id} value={item.id}>
+    {item.name} · {item.handle}
+    {item.is_oauth_live ? " · Cont conectat" : " · Creator demo"}
+  </option>
+))}
+            </select>
+          </div>
+
+          {featured_creators.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs text-slate-400">Comutare rapidă:</span>
+              {featured_creators.map((item) => {
+                const is_active = item.id === selected_creator_id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => switch_to_creator(item.id)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      is_active
+                        ? "border-violet-400 bg-violet-500/20 text-violet-100"
+                        : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+                    }`}
+                  >
+                    {item.handle}
+                    {item.is_oauth_live ? " · Live" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -234,7 +372,7 @@ function CreatorDashboard() {
           role="status"
           className="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-slate-400"
         >
-          Se încarcă profilul creatorului…
+          Se încarcă spațiul creatorului…
         </div>
       ) : error ? (
         <div
@@ -271,6 +409,12 @@ function CreatorDashboard() {
         </div>
       ) : (
         <>
+         <CreatorBriefList
+  creator_id={creator.id}
+  reload_key={reload_key}
+/>
+
+          {/* Existing Creator Profile, Metrics & Posts */}
           <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
             <div className="flex flex-wrap items-start gap-5">
               <div

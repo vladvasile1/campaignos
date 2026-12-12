@@ -1,193 +1,302 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  AlertTriangle,
   Briefcase,
   CheckCircle2,
-  FolderKanban,
   Loader2,
-  PlusCircle,
   RefreshCw,
-  AlertTriangle,
 } from "lucide-react";
+
 import RoleSwitcher from "@/components/shared/RoleSwitcher";
-import StateBadge from "@/components/shared/StateBadge";
-import BriefUploadForm from "@/components/agency/BriefUploadForm";
 import BriefDualSummary from "@/components/agency/BriefDualSummary";
-import CreatorMatchList from "@/components/agency/CreatorMatchList";
+import CreatorMatchList, {
+  isBriefSent,
+} from "@/components/agency/CreatorMatchList";
+
 import {
   getCampaignBySlug,
   getCampaigns,
+  getCreators,
   getHealth,
-  loadDemoBrief,
-  parseBrief,
   resetDemo,
+  sendCreatorBrief,
   updateDeliverableAssignment,
 } from "@/lib/api";
+
+function formatMoney(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—";
+  }
+
+  return `${value.toLocaleString("ro-RO")} EUR`;
+}
+
+function AgencyBriefModal({ title, onClose, children }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+
+      if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus?.();
+      }
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="agency-brief-modal-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 m-auto max-h-[90vh] w-[95vw] max-w-7xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 p-0 text-slate-100 shadow-2xl backdrop:bg-black/75"
+    >
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-800 bg-slate-950 px-5 py-4">
+        <h2
+          id="agency-brief-modal-title"
+          className="min-w-0 break-words text-lg font-semibold text-white"
+        >
+          {title}
+        </h2>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+        >
+          Închide
+        </button>
+      </div>
+
+      <div className="space-y-6 p-4 sm:p-6">
+        {children}
+      </div>
+    </dialog>
+  );
+}
 
 export default function AgencyDashboardPage() {
   const [health, setHealth] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
+  const [creatorsById, setCreatorsById] = useState({});
   const [selectedSlug, setSelectedSlug] = useState("");
   const [campaignDetail, setCampaignDetail] = useState(null);
-
+  const [isBriefModalOpen, setIsBriefModalOpen] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isParsing, setIsParsing] = useState(false);
-  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [updatingDeliverableId, setUpdatingDeliverableId] = useState(null);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [sendingId, setSendingId] = useState(null);
 
-  const [parseError, setParseError] = useState("");
   const [pageError, setPageError] = useState("");
   const [successBanner, setSuccessBanner] = useState("");
 
-  const fetchCampaignDetail = useCallback(async (slug) => {
-    if (!slug) {
-      setCampaignDetail(null);
-      return;
-    }
-    setIsLoadingDetail(true);
-    setPageError("");
-    try {
-      const detail = await getCampaignBySlug(slug);
-      setCampaignDetail(detail);
-      setSelectedSlug(slug);
-    } catch (err) {
-      setPageError(err.message || "Nu s-au putut încărca detaliile campaniei.");
-    } finally {
-      setIsLoadingDetail(false);
-    }
-  }, []);
+  const busy =
+    isInitialLoading ||
+    isLoadingDetail ||
+    isResetting ||
+    updatingId !== null ||
+    sendingId !== null;
 
   const bootstrapDashboard = useCallback(async () => {
     setIsInitialLoading(true);
     setPageError("");
+
     try {
-      const [healthRes, campaignsRes] = await Promise.all([
-        getHealth().catch(() => null),
-        getCampaigns(),
-      ]);
-      setHealth(healthRes);
-      const list = campaignsRes?.campaigns || [];
+      const [healthResponse, campaignsResponse, creatorsResponse] =
+        await Promise.all([
+          getHealth().catch(() => null),
+          getCampaigns(),
+          getCreators().catch(() => null),
+        ]);
+
+      const list = campaignsResponse?.campaigns || [];
+
+      setHealth(healthResponse);
       setCampaigns(list);
-      if (list.length > 0) {
-        await fetchCampaignDetail(list[0].slug);
-      } else {
-        setCampaignDetail(null);
+
+      if (creatorsResponse) {
+        setCreatorsById(
+          Object.fromEntries(
+            (creatorsResponse.creators || []).map((creator) => [
+              creator.id,
+              creator,
+            ])
+          )
+        );
       }
-    } catch (err) {
+
+      return list;
+    } catch (error) {
       setPageError(
-        err.message ||
-          "Nu s-a putut contacta backend-ul FastAPI. Verifică dacă serverul rulează pe portul 8000."
+        error.message || "Nu s-a putut încărca lista briefurilor."
       );
+
+      return null;
     } finally {
       setIsInitialLoading(false);
     }
-  }, [fetchCampaignDetail]);
+  }, []);
 
   useEffect(() => {
     bootstrapDashboard();
   }, [bootstrapDashboard]);
 
-  const handleParseBrief = async ({ brief_text, brief_file, deadline_date }) => {
-    setIsParsing(true);
-    setParseError("");
-    setSuccessBanner("");
-    try {
-      const detail = await parseBrief({ brief_text, brief_file, deadline_date });
-      setCampaignDetail(detail);
-      setSelectedSlug(detail.campaign.slug);
+  const fetchCampaignDetail = useCallback(async (slug) => {
+    if (!slug) return;
 
-      const refreshed = await getCampaigns().catch(() => null);
-      if (refreshed?.campaigns) {
-        setCampaigns(refreshed.campaigns);
-      } else {
-        setCampaigns((prev) => [
-          {
-            id: detail.campaign.id,
-            slug: detail.campaign.slug,
-            brand_name: detail.campaign.brand_name,
-            title: detail.campaign.title,
-            status: detail.campaign.status,
-            budget_eur: detail.campaign.budget_eur,
-            deadline_date: detail.campaign.deadline_date,
-            created_at: detail.campaign.created_at,
-          },
-          ...prev.filter((c) => c.slug !== detail.campaign.slug),
-        ]);
+    setSelectedSlug(slug);
+    setCampaignDetail(null);
+    setIsLoadingDetail(true);
+    setPageError("");
+    setSuccessBanner("");
+
+    try {
+      const detail = await getCampaignBySlug(slug);
+      setCampaignDetail(detail);
+    } catch (error) {
+      setPageError(
+        error.message || "Nu s-au putut încărca detaliile brief-ului."
+      );
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
+
+  function handleSelectBrief(slug) {
+  if (busy) return;
+
+  setIsBriefModalOpen(true);
+  void fetchCampaignDetail(slug);
+}
+
+  async function handleRefresh() {
+    if (busy) return;
+
+    const list = await bootstrapDashboard();
+    if (!list) return;
+
+    if (selectedSlug && list.some((item) => item.slug === selectedSlug)) {
+      await fetchCampaignDetail(selectedSlug);
+    } else {
+      setSelectedSlug("");
+      setCampaignDetail(null);
+    }
+  }
+
+  function applyUpdatedDeliverable(updated) {
+    setCampaignDetail((previous) => {
+      if (
+        !previous ||
+        previous.campaign.id !== updated.campaign_id
+      ) {
+        return previous;
       }
 
-      setSuccessBanner(
-        `Brief parsat cu succes! Campania "${detail.campaign.title}" a fost creată cu ${detail.deliverables.length} creatori selectați.`
-      );
-    } catch (err) {
-      setParseError(err.message || "Eroare la parsarea brief-ului.");
-    } finally {
-      setIsParsing(false);
-    }
-  };
+      return {
+        ...previous,
+        deliverables: (previous.deliverables || []).map((item) =>
+          item.id === updated.id ? updated : item
+        ),
+      };
+    });
+  }
 
-  const handleLoadDemoBrief = async () => {
-    setIsLoadingDemo(true);
-    setParseError("");
+  async function handleUpdateAssignment(deliverable_id, payload) {
+    setUpdatingId(deliverable_id);
     setSuccessBanner("");
-    try {
-      const detail = await loadDemoBrief();
-      setCampaignDetail(detail);
-      setSelectedSlug(detail.campaign.slug);
 
-      const refreshed = await getCampaigns().catch(() => null);
-      if (refreshed?.campaigns) {
-        setCampaigns(refreshed.campaigns);
+    try {
+      const updated = await updateDeliverableAssignment(
+        deliverable_id,
+        payload
+      );
+
+      applyUpdatedDeliverable(updated);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function handleSendBrief(deliverable_id, payload) {
+    setSendingId(deliverable_id);
+    setSuccessBanner("");
+
+    try {
+      const updated = await sendCreatorBrief(
+        deliverable_id,
+        payload
+      );
+
+      if (!isBriefSent(updated)) {
+        throw new Error(
+          "Backendul nu a confirmat trimiterea. Reîncarcă brief-ul pentru verificare."
+        );
       }
 
+      applyUpdatedDeliverable(updated);
+
       setSuccessBanner(
-        `Scenariul demo "${detail.campaign.title}" a fost încărcat instant.`
+        `Creatorul ${updated.creator_name} (${updated.creator_handle}) a fost acceptat. Brief-ul video este disponibil în spațiul lui.`
       );
-    } catch (err) {
-      setParseError(err.message || "Nu s-a putut încărca campania demo.");
     } finally {
-      setIsLoadingDemo(false);
+      setSendingId(null);
     }
-  };
+  }
 
-  const handleUpdateAssignment = async (deliverable_id, payload) => {
-    setUpdatingDeliverableId(deliverable_id);
-    try {
-      const updated = await updateDeliverableAssignment(deliverable_id, payload);
-      setCampaignDetail((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          deliverables: prev.deliverables.map((d) => (d.id === deliverable_id ? updated : d)),
-        };
-      });
-    } finally {
-      setUpdatingDeliverableId(null);
-    }
-  };
+  async function handleResetDemo() {
+    if (busy) return;
 
-  const handleResetDemo = async () => {
     setIsResetting(true);
     setSuccessBanner("");
     setPageError("");
+
     try {
       await resetDemo();
+
+      setSelectedSlug("");
+      setCampaignDetail(null);
+
       await bootstrapDashboard();
-      setSuccessBanner("Baza de date a fost resetată la scenariul demo curat.");
-    } catch (err) {
-      setPageError(err.message || "Nu s-a putut reseta baza de date demo.");
+
+      setSuccessBanner(
+        "Baza de date a fost resetată la scenariul demo."
+      );
+    } catch (error) {
+      setPageError(
+        error.message || "Nu s-a putut reseta scenariul demo."
+      );
     } finally {
       setIsResetting(false);
     }
-  };
+  }
 
   const deliverables = campaignDetail?.deliverables || [];
-  const totalAllocatedBudget = deliverables.reduce(
-    (sum, item) => sum + Number(item.assignment_data?.fee_eur || 0),
-    0
-  );
+  const sentCount = deliverables.filter(isBriefSent).length;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -198,136 +307,179 @@ export default function AgencyDashboardPage() {
       />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        {/* Top Heading + Campaign Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-400">
-              <Briefcase className="h-3.5 w-3.5" />
-              Dashboard Agenție
-            </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-              Brief Parser &amp; Campaign Command Center
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-indigo-400">
+              <Briefcase className="h-4 w-4" />
+              Spațiul agenției
+            </p>
+
+            <h1 className="mt-2 text-2xl font-bold text-white">
+              Briefuri primite și selecția creatorilor
             </h1>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2">
-              <FolderKanban className="h-4 w-4 text-indigo-400" />
-              <label htmlFor="campaign-selector" className="sr-only">
-                Selectează campania
-              </label>
-              <select
-                id="campaign-selector"
-                value={selectedSlug}
-                onChange={(e) => fetchCampaignDetail(e.target.value)}
-                disabled={campaigns.length === 0 || isLoadingDetail}
-                className="bg-transparent text-sm font-medium text-slate-100 outline-none"
-              >
-                {campaigns.length === 0 ? (
-                  <option value="" className="bg-slate-900 text-slate-400">
-                    Nicio campanie încă
-                  </option>
-                ) : (
-                  campaigns.map((cmp) => (
-                    <option key={cmp.slug} value={cmp.slug} className="bg-slate-900 text-slate-100">
-                      {cmp.brand_name} — {cmp.title}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={bootstrapDashboard}
-              disabled={isInitialLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
-              title="Reîncarcă lista de campanii"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isInitialLoading ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
-          </div>
-        </div>
-
-        {/* Banners */}
-        {successBanner ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>{successBanner}</span>
-          </div>
-        ) : null}
-
-        {pageError ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <span>{pageError}</span>
-          </div>
-        ) : null}
-
-        {/* Brief Upload & AI Parser Execution */}
-        <BriefUploadForm
-          onParseBrief={handleParseBrief}
-          onLoadDemoBrief={handleLoadDemoBrief}
-          isParsing={isParsing}
-          isLoadingDemo={isLoadingDemo}
-          error={parseError}
-        />
-
-        {/* Quick KPI Strip for Selected Campaign */}
-        {campaignDetail?.campaign ? (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <div className="text-xs text-slate-400">Campanii în DB</div>
-              <div className="mt-1 text-2xl font-bold text-white">{campaigns.length}</div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <div className="text-xs text-slate-400">Creatori Selectați</div>
-              <div className="mt-1 text-2xl font-bold text-indigo-400">{deliverables.length}</div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <div className="text-xs text-slate-400">Buget Alocat / Total</div>
-              <div className="mt-1 text-xl font-bold text-emerald-400">
-                {totalAllocatedBudget.toLocaleString("ro-RO")} /{" "}
-                {Number(campaignDetail.campaign.budget_eur || 0).toLocaleString("ro-RO")} €
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <div className="text-xs text-slate-400">Status Campanie</div>
-              <div className="mt-2">
-                <StateBadge value={campaignDetail.campaign.status} />
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Campaign Dual Summary + Matched Creators */}
-        {isInitialLoading || isLoadingDetail ? (
-          <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 py-16 text-sm text-slate-400">
-            <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
-            Se încarcă datele campaniei...
-          </div>
-        ) : campaignDetail?.campaign ? (
-          <>
-            <BriefDualSummary campaign={campaignDetail.campaign} />
-            <CreatorMatchList
-              deliverables={deliverables}
-              onUpdateAssignment={handleUpdateAssignment}
-              updatingId={updatingDeliverableId}
-            />
-          </>
-        ) : (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-6 py-14 text-center">
-            <PlusCircle className="h-8 w-8 text-slate-500" />
-            <h3 className="mt-3 text-base font-semibold text-white">
-              Încarcă primul brief pentru a genera cele 2 rezumate
-            </h3>
-            <p className="mt-1 max-w-md text-sm text-slate-400">
-              Folosește formularul de mai sus pentru a încărca un fișier <code>.pdf</code> /{" "}
-              <code>.txt</code> sau text brut și a rula agentul <code>brief_parser.py</code>.
+            <p className="mt-2 text-sm text-slate-400">
+              Selectează un brief, verifică recomandările AI și
+              trimite instrucțiunile video creatorilor acceptați.
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                isInitialLoading || isLoadingDetail ? "animate-spin" : ""
+              }`}
+            />
+            Actualizează
+          </button>
+        </header>
+
+        {pageError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {pageError}
+          </div>
+        ) : null}
+
+        {successBanner ? (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            {successBanner}
+          </div>
+        ) : null}
+
+        <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+            <h2 className="font-semibold text-white">
+              Briefuri primite de la Brand
+            </h2>
+            <span className="text-sm text-slate-400">
+              {campaigns.length}
+            </span>
+          </div>
+
+          {isInitialLoading ? (
+            <p
+              role="status"
+              className="flex items-center justify-center gap-2 p-8 text-sm text-slate-400"
+            >
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Se încarcă briefurile...
+            </p>
+          ) : campaigns.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-400">
+              Briefurile trimise din pagina Brand vor apărea aici.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-800">
+              {campaigns.map((item) => (
+                <article
+                  key={item.id}
+                  className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+                    selectedSlug === item.slug
+                      ? "bg-indigo-500/5"
+                      : ""
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase text-indigo-300">
+                      {item.brand_name}
+                    </p>
+                    <h3 className="mt-1 font-semibold text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-xs text-slate-400">
+                      Buget: {formatMoney(item.budget_eur)}
+                      {" · "}
+                      Termen: {item.deadline_date || "—"}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={selectedSlug === item.slug}
+                    onClick={() => handleSelectBrief(item.slug)}
+                    className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Selectează brief
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {isBriefModalOpen ? (
+  <AgencyBriefModal
+    title={
+      campaigns.find((item) => item.slug === selectedSlug)?.title ||
+      "Detalii brief"
+    }
+    onClose={() => setIsBriefModalOpen(false)}
+  >
+    {successBanner ? (
+      <div
+        role="status"
+        className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200"
+      >
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+        {successBanner}
+      </div>
+    ) : null}
+
+    {isLoadingDetail ? (
+      <div
+        role="status"
+        className="flex items-center justify-center gap-3 py-12 text-sm text-slate-400"
+      >
+        <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+        Se încarcă brief-ul și recomandările AI...
+      </div>
+    ) : campaignDetail?.campaign ? (
+      <>
+            <BriefDualSummary
+              key={campaignDetail.campaign.id}
+              campaign={campaignDetail.campaign}
+            />
+
+            <p className="text-sm text-slate-400">
+              {deliverables.length} creatori recomandați
+              {" · "}
+              {sentCount} creatori acceptați cu brief trimis
+            </p>
+
+            <CreatorMatchList
+              key={campaignDetail.campaign.id}
+              deliverables={deliverables}
+              creatorsById={creatorsById}
+              onUpdateAssignment={handleUpdateAssignment}
+              onSendBrief={handleSendBrief}
+              updatingId={updatingId}
+              sendingId={sendingId}
+            />
+                    </>
+        ) : (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
+          >
+            {pageError || "Detaliile brief-ului nu sunt disponibile."}
+          </div>
         )}
+      </AgencyBriefModal>
+    ) : null}
       </main>
     </div>
   );

@@ -18,6 +18,11 @@ const STATUS_STYLES = {
   PASS: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   WARN: "bg-amber-500/15 text-amber-300 border-amber-500/30",
   FAIL: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+
+  // Brand review statuses
+  BRAND_APPROVED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  BRAND_REJECTED: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  BRAND_PENDING: "bg-sky-500/15 text-sky-300 border-sky-500/30",
 };
 
 const LABELS = {
@@ -33,6 +38,9 @@ const LABELS = {
   PASS: "PASS",
   WARN: "WARN",
   FAIL: "FAIL",
+  BRAND_APPROVED: "Acceptat de Brand",
+  BRAND_REJECTED: "Respins de Brand",
+  BRAND_PENDING: "Așteaptă Brand",
 };
 
 export default function StateBadge({ value, className = "" }) {

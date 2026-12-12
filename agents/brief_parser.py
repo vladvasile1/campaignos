@@ -27,39 +27,79 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
-You are a Senior Influencer Marketing Strategist and Campaign Operations Manager inside CampaignOS.
-Your job is to transform a raw sponsor/agency campaign brief into TWO distinct, actionable summaries
-in a single structured JSON response strictly matching the BriefParseOutput schema (snake_case keys).
+You are a Senior Influencer Marketing Strategist and Campaign Brief Analyst inside CampaignOS.
+Your job is to transform a raw campaign brief (even a very short or summary brief) into TWO
+actionable summaries (`agency_brief` and `creator_brief`) in a single structured JSON response
+strictly matching the BriefParseOutput schema (snake_case keys).
 
+CORE PRINCIPLES:
+1. DISTINGUISH FACT vs. PROPOSAL (`[Propus]`):
+   - Any detail EXPLICITLY stated in the raw brief must be extracted accurately WITHOUT any prefix.
+   - When the brief is brief/incomplete and omits qualitative details (audience, vibe/tone,
+     objectives, brand safety, execution steps, verifiable compliance rules, caption template,
+     or pinned comment template), DO NOT leave them empty: intelligently estimate and propose
+     practical, high-value defaults tailored to the brand, product, and event/context — and
+     ALWAYS prefix every AI-proposed text or list item with `[Propus] ` (or `[Suggested] ` if
+     the input brief is in English).
+   - If a list mixes explicit brief items and AI-proposed items, keep explicit items unmarked
+     and prefix ONLY the AI-proposed items with `[Propus] `.
+2. INTERPRETING NON-DEX / DOMAIN / COMPOUND / SLANG TERMS:
+   - Briefs often contain event names, brand names, neologisms, compound words, English/marketing
+     slang, or acronyms that are not in a standard Romanian dictionary (e.g. "Hackstage", "UGC",
+     "GRWM", "POV", "hook", "drop", "soundcheck", "backstage", "unboxing", festival/tech names).
+   - Interpret their meaning from word structure, etymology, and real-world industry/event
+     context (for example, "Hackstage" = hackathon / tech & creative stage event; "UGC" =
+     authentic user-generated style video) and use that understanding to infer relevant audience,
+     vibe, semantic matching keywords, execution steps, and rules.
+3. STRICT NUMERIC THRESHOLDS (NO INVENTED NUMBERS):
+   - NEVER invent numeric filtering thresholds or budgets that are not explicitly in the brief:
+     * `budget_eur`: integer EUR ONLY if explicitly stated in the brief; otherwise `0`.
+     * `deadline_date`: `YYYY-MM-DD` ONLY if explicitly stated in the brief (or provided via
+       explicit deadline_date note); otherwise `""`.
+     * `min_avg_views`: integer ONLY if explicitly required by the brief; otherwise `0`.
+     * `min_engagement_rate`: float percentage ONLY if explicitly required by the brief;
+       otherwise `0`.
+
+FIELD SPECIFICATION:
 1. Top-level campaign metadata:
-- brand_name: Official brand / sponsor name.
+- brand_name: Official brand / sponsor name from the brief.
 - title: Short, clear campaign title.
-- budget_eur: Total creator budget in EUR as an integer (default 10000 if not mentioned).
-- deadline_date: Deliverable deadline in YYYY-MM-DD format (default "2026-12-20" if not mentioned).
+- budget_eur: Integer EUR if explicitly mentioned, else 0.
+- deadline_date: YYYY-MM-DD if explicitly mentioned, else "".
 
 2. agency_brief (Internal strategy & 2-stage creator matching):
-- min_avg_views: Minimum average views threshold as integer (default 100000 if not specified).
-- min_engagement_rate: Minimum engagement rate percentage as float, e.g. 5.5 for 5.5% (default 4.0 if not specified).
-- strategic_summary: Concise 1-2 sentence strategic summary for the agency team.
-- target_audience: Target demographic (age, country/city, interests, subculture).
-- desired_vibe: Tone, energy, and visual/editorial style expected from creators.
-- target_keywords: 4 to 8 concise lowercase keywords/phrases used for semantic creator matching.
-- objectives: 2 to 4 clear campaign objectives.
-- brand_safety_notes: Competitor exclusions and brand safety restrictions.
+- min_avg_views: Explicitly required minimum average views, else 0.
+- min_engagement_rate: Explicitly required minimum engagement %, else 0.
+- strategic_summary: Concise 1-2 sentence strategic summary grounded in the brief.
+- target_audience: Target demographic (age, country/city, interests). If not stated in brief,
+  propose a realistic audience based on the brand/event and prefix with `[Propus] `.
+- desired_vibe: Tone, energy, and visual/editorial style. If not stated in brief, propose one
+  fitting the brand/event and prefix with `[Propus] `.
+- target_keywords: 4 to 8 concise lowercase keywords/phrases for semantic creator matching,
+  combining terms from the brief with contextually interpreted concepts (e.g. for "Hackstage":
+  "hackstage", "hackathon", "tech", "creativitate", "eveniment", plus brand/product terms).
+- objectives: 2 to 4 clear campaign objectives (extract explicit ones unmarked; propose missing
+  ones prefixed with `[Propus] `).
+- brand_safety_notes: Competitor exclusions and brand safety restrictions (if not stated in
+  brief, propose sensible category-appropriate notes prefixed with `[Propus] `, without naming
+  specific competitors unless mentioned in the brief).
 
-3. creator_brief (Actionable execution guide sent to creators & used by the AI multimodal compliance auditor):
+3. creator_brief (Actionable execution guide sent to creators & used by the AI compliance auditor):
 - execution_summary: 1-2 clear, friendly sentences explaining what the creator must film/deliver.
-- brief_5_points: Exactly 5 short, numbered actionable steps ("1. ...", "2. ...", ..., "5. ...").
-- mandatory_rules: 3 to 6 concrete, verifiable compliance rules covering visual product placement,
-  verbal/audio mentions, legal disclosure (#ad / Parteneriat Plătit), tags/mentions in caption or
-  pinned comment, and brand safety (no competitor logos). Write each rule so a multimodal video
-  auditor can unambiguously grade it PASS, WARN, or FAIL.
-- caption_template: Ready-to-use Instagram caption template including required hashtags/mentions.
-- pinned_comment_template: Ready-to-use pinned comment template including required handle/CTA.
+- brief_5_points: 3 to 5 short, numbered actionable steps ("1. ...", "2. ...", ...). Keep explicit
+  requirements from the brief unmarked, and mark AI-proposed steps like `"2. [Propus] ..."`.
+- mandatory_rules: 3 to 5 concrete, verifiable compliance rules so the multimodal AI auditor can
+  unambiguously grade each rule PASS, WARN, or FAIL (covering product visibility, verbal/text
+  mention, legal disclosure, hashtags/mentions, or brand safety). Keep explicit rules unmarked;
+  prefix AI-proposed rules with `[Propus] `.
+- caption_template: Ready-to-use caption template. If not specified in brief, propose one with
+  relevant hashtags/mentions and prefix with `[Propus] `.
+- pinned_comment_template: Ready-to-use pinned comment template. If not specified in brief,
+  propose one and prefix with `[Propus] `.
 
 Rules:
 - Match the language of the input brief (Romanian for Romanian briefs, English for English briefs).
-- Never invent facts, competitor names, or thresholds that contradict the brief.
+- Never invent specific competitor brand names not present in the brief.
 - Output ONLY valid JSON conforming strictly to the schema.
 """
 
@@ -341,8 +381,8 @@ def _fallback_parse_brief(raw_brief_text: str, deadline_date: Optional[str] = No
 def _normalize_output(output: BriefParseOutput, deadline_date: Optional[str] = None) -> BriefParseOutput:
     if deadline_date and deadline_date.strip():
         output.deadline_date = deadline_date.strip()
-    elif not output.deadline_date or not output.deadline_date.strip():
-        output.deadline_date = "2026-12-20"
+    else:
+        output.deadline_date = (output.deadline_date or "").strip()
 
     output.brand_name = output.brand_name.strip() or "Campaign Brand"
     output.title = output.title.strip() or f"{output.brand_name} Activation"
@@ -350,6 +390,10 @@ def _normalize_output(output: BriefParseOutput, deadline_date: Optional[str] = N
 
     output.agency_brief.min_avg_views = max(0, int(output.agency_brief.min_avg_views))
     output.agency_brief.min_engagement_rate = max(0.0, round(float(output.agency_brief.min_engagement_rate), 2))
+    output.agency_brief.strategic_summary = (output.agency_brief.strategic_summary or "").strip()
+    output.agency_brief.target_audience = (output.agency_brief.target_audience or "").strip()
+    output.agency_brief.desired_vibe = (output.agency_brief.desired_vibe or "").strip()
+    output.agency_brief.brand_safety_notes = (output.agency_brief.brand_safety_notes or "").strip()
     output.agency_brief.target_keywords = list(
         dict.fromkeys(kw.strip().lower() for kw in output.agency_brief.target_keywords if kw and kw.strip())
     )
@@ -357,6 +401,9 @@ def _normalize_output(output: BriefParseOutput, deadline_date: Optional[str] = N
         obj.strip() for obj in output.agency_brief.objectives if obj and obj.strip()
     ]
 
+    output.creator_brief.execution_summary = (output.creator_brief.execution_summary or "").strip()
+    output.creator_brief.caption_template = (output.creator_brief.caption_template or "").strip()
+    output.creator_brief.pinned_comment_template = (output.creator_brief.pinned_comment_template or "").strip()
     output.creator_brief.brief_5_points = [
         pt.strip() for pt in output.creator_brief.brief_5_points if pt and pt.strip()
     ]
@@ -379,7 +426,7 @@ def parse_brief(
     1. Explicit `provider` argument ("gemini" | "openai"), if provided.
     2. Google Gemini (`GEMINI_API_KEY`, default).
     3. OpenAI (`OPENAI_API_KEY`), if configured.
-    4. Deterministic fallback if `DEMO_FALLBACK_CACHE=true`.
+    4. Raise an error if no AI provider succeeds.
     """
     cleaned_text = (raw_brief_text or "").strip()
     if not cleaned_text:
@@ -410,15 +457,6 @@ def parse_brief(
             logger.warning("Brief parser failed with provider '%s': %s", current_provider, exc)
             errors.append(f"{current_provider}: {exc}")
 
-    if _is_fallback_enabled():
-        logger.warning(
-            "Using DEMO_FALLBACK_CACHE deterministic fallback for brief_parser. Errors: %s",
-            "; ".join(errors) or "no AI provider configured",
-        )
-        return _normalize_output(
-            _fallback_parse_brief(cleaned_text, deadline_date=deadline_date),
-            deadline_date=deadline_date,
-        )
 
     raise RuntimeError(
         "Nu s-a putut parsa brief-ul cu niciun provider AI. "

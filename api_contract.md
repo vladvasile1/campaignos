@@ -95,6 +95,22 @@ Returnează lista completă a creatorilor din roster (atât cei din `roster_demo
 }
 ```
 
+### Convenții pentru metricile creatorilor live
+
+- Valorile numerice indisponibile din `post_data` și
+  `sample_comments[].likes` sunt `null`, nu zero.
+- Zero este păstrat când este returnat explicit de Meta.
+- Fiecare medie se calculează numai din valorile disponibile
+  pentru metrica respectivă, în eșantionul importat.
+- `engagement_rate` este procentul:
+  `100 × sum(likes + comments_count) / sum(views)`.
+- Pentru engagement se folosesc aceleași postări la numărător
+  și numitor: numai cele cu `views > 0`, `likes` și
+  `comments_count` disponibile.
+- Dacă nu există postări eligibile, `engagement_rate` este `null`.
+- Distribuirile nu intră în această formulă.
+- Metricile live folosesc datele organice disponibile din Meta.
+
 ### `GET /api/creators/{creator_id}`
 
 Returnează profilul unui creator + lista postărilor lui din `creator_posts`.
@@ -134,13 +150,58 @@ Returnează profilul unui creator + lista postărilor lui din `creator_posts`.
 }
 ```
 
+### Profilarea asincronă a creatorilor
+
+`profile_data` poate include opțional câmpul `profiling`.
+Valoarea implicită pentru profilurile existente este `null`.
+
+```json
+{
+  "profiling": {
+    "run_id": "identificator_opac",
+    "status": "pending",
+    "updated_at": "2026-12-12T12:00:00Z",
+    "posts_count": 0,
+    "videos_analyzed": 0,
+    "transcripts_count": 0,
+    "warnings": []
+  }
+}
+```
+
+Stări:
+- `pending`: analiza este programată;
+- `running`: se colectează și se analizează materialele;
+- `completed`: analiza s-a încheiat fără avertizări raportate;
+- `partial`: profilul AI a fost generat, dar unele materiale/date
+  nu au fost disponibile;
+- `failed`: rularea nu a produs un profil AI nou.
+
+`videos_analyzed` și `transcripts_count` descriu materialele
+incluse în profilarea AI finalizată cu succes.
+
+O rulare veche nu poate suprascrie o asociere mai nouă.
+La eșec se păstrează datele salvate anterior și starea erorii.
+Tokenurile OAuth și URL-urile media temporare nu se expun în API.
 ### `GET /api/auth/instagram/login`
 
 Redirecționează browserul către pagina oficială Meta / Instagram Login (OAuth Sandbox).
 
 ### `GET /api/auth/instagram/callback?code=...`
 
-Primește codul de la Meta (`https://app.w-digitalsolutions.ro/api/auth/instagram/callback`), extrage profilul + postările + insights + comentariile, calculează determinist metricile în Python, rulează `creator_enricher.py`, salvează creatorul în `creators` (`is_oauth_live = true`) și postările în `creator_posts`, apoi face **302 Redirect** către Frontend:
+Primește codul de la Meta, preia și salvează profilul de bază
+în `creators`, cu `is_oauth_live = true` și
+`profile_data.profiling.status = "pending"`.
+
+Pornește în fundal preluarea postărilor, statisticilor și
+comentariilor, calculul determinist al metricilor și profilarea AI
+din textele, cadrele video și transcrierile disponibile.
+
+Salvează postările în `creator_posts` și rezultatul profilării
+în `creators.profile_data`.
+
+Returnează **302 Redirect** către Frontend. Progresul și rezultatul
+se citesc prin endpointurile existente pentru creatori:
 
 `https://app.w-digitalsolutions.ro/dashboard/creator?oauth_status=connected&creator_id={new_creator_id}`
 
@@ -329,19 +390,20 @@ Creatorul încarcă draftul video (`.mp4`), `caption_text` și `pinned_comment_t
 
 ### `POST /api/deliverables/{deliverable_id}/approve`
 
-Agenția aprobă livrabilul (generează hash criptografic `SHA-256` determinist și trece starea în `"APPROVED"`) sau cere modificări (`"request_changes"` → revine în `"DRAFT_UPLOADED"`). Scrie automat în `audit_logs`.
+Agenția sau Brandul aprobă livrabilul (generează hash criptografic `SHA-256` determinist și trece starea în `"APPROVED"`) sau îl respinge / cere modificări (`"request_changes"` → revine în `"DRAFT_UPLOADED"` și salvează feedback-ul în `approval_data`). Scrie automat în `audit_logs`.
 
 **Request (`application/json`):**
 
 ```json
 {
   "action": "approve",
+  "actor_role": "brand",
   "review_comment": "Audit trecut 96/100, aprobăm versiunea finală pentru publicare.",
   "live_url": null
 }
 ```
 
-*(Valori valide pentru `action`: `"approve"` | `"request_changes"`)*
+*(Valori valide pentru `action`: `"approve"` | `"request_changes"`; `actor_role` opțional: `"agency"` | `"brand"`, default `"agency"`. Pentru `"request_changes"`, `review_comment` este obligatoriu și descrie ce trebuie modificat.)*
 
 **Response (`200 OK`):**
 
@@ -350,12 +412,17 @@ Agenția aprobă livrabilul (generează hash criptografic `SHA-256` determinist 
   "deliverable_id": "del_001",
   "new_state": "APPROVED",
   "approval_data": {
+    "brand_status": "APPROVED",
+    "reviewed_by": "brand",
+    "reviewed_at": "2026-12-11T16:42:10Z",
     "approval_hash": "8f4b2e19c7a04d3b91a6e2d5c4f8a1b7e3c9d0a2f5b8e1c4d7a0b3e6f9c2a5d8",
     "approved_at": "2026-12-11T16:42:10Z",
     "review_comment": "Audit trecut 96/100, aprobăm versiunea finală pentru publicare."
   }
 }
 ```
+
+*(La `"request_changes"`, `new_state` devine `"DRAFT_UPLOADED"`, iar `approval_data` conține `"brand_status": "REJECTED"`, `"approval_hash": null`, `"approved_at": null` și `"review_comment"` cu motivele respingerii.)*
 
 ### `GET /api/deliverables/{deliverable_id}/logs`
 
@@ -377,3 +444,190 @@ Returnează istoricul complet de trasabilitate din `audit_logs` pentru livrabilu
   ]
 }
 ```
+
+### `POST /api/deliverables/{deliverable_id}/live-link`
+
+Creatorul trimite link-ul live al postării aprobate (YouTube Shorts, inclusiv *Unlisted* / accesibil doar prin link). Backend-ul preia metadatele și statisticile prin **YouTube Data API v3**, rulează automat **auditul AI de conformitate live** față de `creator_brief`, trece livrabilul în starea `"PUBLISHED"` și salvează rezultatele în `submission_data` (`live_url`, `live_platform`, `live_video_id`, `live_submitted_at`, `live_metadata`, `live_audit_result`, `live_stats`).
+
+**Request (`application/json`):**
+
+```json
+{
+  "live_url": "https://www.youtube.com/shorts/dQw4w9WgXcQ"
+}
+```
+
+**Response (`200 OK`):**
+
+```json
+{
+  "deliverable_id": "del_001",
+  "new_state": "PUBLISHED",
+  "submission_data": {
+    "draft_media_url": "/uploads/del_001.mp4",
+    "caption_text": "...",
+    "pinned_comment_text": "...",
+    "live_url": "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+    "live_platform": "youtube_shorts",
+    "live_video_id": "dQw4w9WgXcQ",
+    "live_submitted_at": "2026-12-12T14:40:00Z",
+    "live_metadata": {
+      "title": "Titlu Short",
+      "description": "Descriere Short #ad",
+      "channel_title": "Canal Creator",
+      "published_at": "2026-12-12T14:35:00Z",
+      "privacy_status": "unlisted",
+      "duration_seconds": 28,
+      "thumbnail_url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      "tags": ["ad", "shorts"]
+    },
+    "live_audit_result": {
+      "compliance_score": 94,
+      "approved_for_brand": true,
+      "summary": "Postarea live respectă cerințele din brief.",
+      "findings": [],
+      "video_analyzed": true,
+      "checked_at": "2026-12-12T14:40:02Z"
+    },
+    "live_stats": {
+      "views": 1240,
+      "likes": 145,
+      "comments_count": 12,
+      "engagement_rate": 12.66,
+      "published_at": "2026-12-12T14:35:00Z",
+      "privacy_status": "unlisted",
+      "fetched_at": "2026-12-12T14:40:00Z"
+    }
+  },
+  "live_audit_result": { "...": "..." },
+  "live_stats": { "...": "..." }
+}
+```
+
+### `GET /api/deliverables/{deliverable_id}/live-stats`
+
+Interoghează în timp real **YouTube Data API v3** pentru postarea live asociată livrabilului, actualizează `submission_data.live_stats` și returnează statisticile curente.
+
+**Response (`200 OK`):**
+
+```json
+{
+  "deliverable_id": "del_001",
+  "live_url": "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+  "live_stats": {
+    "video_id": "dQw4w9WgXcQ",
+    "platform": "youtube_shorts",
+    "title": "Titlu Short",
+    "channel_title": "Canal Creator",
+    "views": 1240,
+    "likes": 145,
+    "comments_count": 12,
+    "engagement_rate": 12.66,
+    "duration_seconds": 28,
+    "published_at": "2026-12-12T14:35:00Z",
+    "privacy_status": "unlisted",
+    "fetched_at": "2026-12-12T14:45:00Z"
+  }
+}
+```
+
+## 5. Clasament și selecția creatorilor
+
+### Eligibilitate și clasament
+
+- Clasamentul include creatori OAuth și demo.
+- `min_avg_views = 0` și `min_engagement_rate = 0` înseamnă
+  că brief-ul nu impune pragul respectiv.
+- Parserul nu introduce praguri numerice neprecizate în brief.
+- Un prag pozitiv trebuie îndeplinit printr-o valoare disponibilă.
+  Valorile `null` nu sunt transformate în zero.
+- Dacă niciun creator nu trece filtrul, clasamentul este gol.
+- Statutul OAuth nu permite ocolirea filtrului.
+- Scorurile și justificările provin din agentul de matching.
+  O eroare AI nu este înlocuită cu scoruri de test.
+- Un tarif cunoscut care depășește bugetul campaniei exclude
+  creatorul. Tariful necunoscut rămâne neconfirmat.
+- `assignment_data.fee_eur` poate fi `null`, implicit `null`.
+  Agenția trebuie să confirme onorariul înaintea trimiterii.
+  Zero reprezintă un onorariu explicit de 0 EUR.
+- Clasamentul reprezintă recomandări. Agenția decide selecția
+  și alocarea bugetului total.
+
+### Câmpuri opționale pentru selecție
+
+`assignment_data` poate include:
+
+- `creator_is_oauth_live`: boolean sau null, implicit null;
+- `creator_selected`: boolean, implicit false;
+- `brief_sent_at`: dată UTC sau null, implicit null.
+
+Creatorul primește brief-ul video numai după selecția agenției
+și înregistrarea trimiterii.
+
+Aprobarea videoclipului prin `/approve` este o etapă separată.
+
+## 6. Acceptarea creatorului și trimiterea brief-ului
+
+`assignment_data` poate include opțional:
+- `creator_brief_snapshot`: obiect JSON sau null, implicit null.
+  Reprezintă copia brief-ului video trimis creatorului.
+
+Un brief este considerat trimis când:
+- `creator_selected` este true;
+- `brief_sent_at` conține data trimiterii.
+
+Înregistrările fără aceste valori sunt considerate netrimise.
+
+### POST /api/deliverables/{deliverable_id}/send-brief
+
+Acceptă creatorul și publică brief-ul video în spațiul lui
+din CampaignOS.
+
+Request JSON:
+{
+  "fee_eur": 500
+}
+
+`fee_eur` este opțional dacă livrabilul are deja un onorariu
+cunoscut. În lipsa ambelor valori, cererea este respinsă.
+Onorariul este un număr întreg nenegativ; zero este permis.
+
+Verifică:
+- eligibilitatea numerică actuală a creatorului;
+- onorariul confirmat;
+- suma onorariilor pentru briefurile deja trimise;
+- existența unui brief video valid.
+
+Salvează selecția, data trimiterii și copia brief-ului.
+Înregistrează evenimentul CREATOR_SELECTED_BRIEF_SENT.
+
+Response 200: DeliverableOut.
+
+Repetarea trimiterii cu același onorariu returnează livrabilul
+existent, fără rezervare sau eveniment duplicat.
+Modificarea onorariului după trimitere este respinsă cu 409.
+
+### GET /api/creators/{creator_id}/assignments
+
+Returnează numai briefurile trimise pentru creator_id cerut.
+
+Response:
+{
+  "assignments": []
+}
+
+Fiecare element conține:
+- `campaign`: id, slug, brand_name, title, deadline_date,
+  creator_brief;
+- `deliverable`: obiect DeliverableOut pentru acel creator.
+
+`creator_brief` este copia salvată la trimitere.
+Răspunsul nu include agency_brief sau raw_brief_text.
+
+### Protecția fluxului
+
+- Condițiile unei alocări trimise nu pot fi modificate prin
+  PATCH /api/deliverables/{deliverable_id}/assignment.
+- Uploadul/auditul unui livrabil fără brief trimis este respins
+  cu 409, înainte de salvarea fișierului sau apelarea AI.
+- Auditul folosește copia brief-ului trimis.

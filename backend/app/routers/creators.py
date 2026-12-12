@@ -4,7 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from app.models.db import Creator, CreatorPost, get_session
-from app.models.schemas import CreatorDetailResponse, CreatorsResponse
+from app.models.schemas import (
+    CreatorAssignmentsResponse,
+    CreatorDetailResponse,
+    CreatorsResponse,
+)
+from app.services.creator_assignments import (
+    list_creator_assignments,
+)
 
 
 router = APIRouter(
@@ -47,3 +54,16 @@ def get_creator(
         "creator": creator,
         "posts": posts,
     }
+
+@router.get(
+    "/{creator_id}/assignments",
+    response_model=CreatorAssignmentsResponse,
+)
+def get_creator_assignments(
+    creator_id: str,
+    session: SessionDependency,
+):
+    return list_creator_assignments(
+        session,
+        creator_id,
+    )

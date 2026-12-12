@@ -90,7 +90,9 @@ export default function BriefUploadForm({
     setLocalError("");
 
     if (!brief_text.trim() && !brief_file) {
-      setLocalError("Încarcă un fișier (.pdf / .txt) sau lipește textul brief-ului înainte de parsare.");
+      setLocalError(
+  "Încarcă un fișier (.pdf / .txt) sau completează textul brief-ului înainte de trimitere."
+);
       return;
     }
 
@@ -118,14 +120,15 @@ export default function BriefUploadForm({
               <Sparkles className="h-4 w-4" />
             </span>
             <h2 className="text-lg font-semibold text-white">
-              Încarcă Brief Campanie &amp; Execută <code className="text-indigo-300">brief_parser.py</code>
+              Trimite un brief către agenție
             </h2>
           </div>
           <p className="mt-1 text-sm text-slate-400">
-            Un singur apel AI transformă brief-ul brut (PDF sau text) în{" "}
-            <span className="font-medium text-slate-200">Agency Brief</span> +{" "}
-            <span className="font-medium text-slate-200">Creator Brief</span> și rulează selecția creatorilor.
-          </p>
+  Încarcă un PDF sau completează brief-ul campaniei.
+  AI pregătește cerințele pentru selecția creatorilor și
+  instrucțiunile pentru videoclip, apoi campania devine
+  disponibilă agenției.
+</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -265,23 +268,23 @@ export default function BriefUploadForm({
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            {isParsing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Se execută brief_parser.py &amp; Matching...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Parsează Brief &amp; Generează 2 Rezumate
-              </>
-            )}
-          </button>
+         <button
+  type="submit"
+  disabled={busy}
+  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+>
+  {isParsing ? (
+    <>
+      <Loader2 className="h-4 w-4 animate-spin" />
+      Se procesează și se trimite...
+    </>
+  ) : (
+    <>
+      <Sparkles className="h-4 w-4" />
+      Trimite brief
+    </>
+  )}
+</button>
         </div>
 
         {activeError ? (

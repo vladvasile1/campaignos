@@ -22,6 +22,7 @@ for directory in (APP_DIR, BACKEND_DIR, PROJECT_ROOT):
 load_dotenv(APP_DIR / ".env")
 
 from app.models.db import init_db
+from app.services.creator_profiling import recover_interrupted_profiles
 from app.routers import (
     auth_instagram,
     campaigns,
@@ -34,6 +35,7 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db(seed_if_empty=True)
+    recover_interrupted_profiles()
     yield
 
 

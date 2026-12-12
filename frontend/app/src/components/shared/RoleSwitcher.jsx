@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Sparkles, UserCheck, RotateCcw } from "lucide-react";
+import { Building2, Sparkles, UserCheck, RotateCcw, BadgeCheck } from "lucide-react";
 
 export default function RoleSwitcher({ health, onResetDemo, resetting = false }) {
   const pathname = usePathname();
   const isAgency = pathname?.startsWith("/dashboard/agency") || pathname === "/";
   const isCreator = pathname?.startsWith("/dashboard/creator");
+  const isBrand = pathname?.startsWith("/dashboard/brand");
 
   const geminiReady = Boolean(health?.providers?.gemini_configured);
   const openaiReady = Boolean(health?.providers?.openai_configured);
@@ -57,6 +58,17 @@ export default function RoleSwitcher({ health, onResetDemo, resetting = false })
           >
             <UserCheck className="h-4 w-4" />
             Creator
+          </Link>
+          <Link
+            href="/dashboard/brand"
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+              isBrand
+                ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <BadgeCheck className="h-4 w-4" />
+            Brand
           </Link>
         </nav>
 
