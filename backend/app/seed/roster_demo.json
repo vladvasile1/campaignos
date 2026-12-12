@@ -1,0 +1,485 @@
+[
+  {
+    "id": "cr_001",
+    "handle": "@alexiamusic",
+    "name": "Alexia M.",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:00:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Urban pop artist | Live at Beach, Please! 2026",
+      "followers": 185000,
+      "avg_views": 410000,
+      "avg_likes": 34200,
+      "avg_comments": 412,
+      "avg_shares": 2850,
+      "engagement_rate": 8.4,
+      "category": "Music & Festival",
+      "audience": "Gen Z 16-24, România, festival & urban pop",
+      "tone_of_voice": "Energic, autentic, direct-to-camera",
+      "brand_fit_tags": ["festival", "energy", "music", "nightlife"],
+      "rate_card_eur": 3500
+    },
+    "posts": [
+      {
+        "id": "ig_post_001",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_alexia_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-18T17:30:00Z",
+          "caption": "Energie maximă înainte de soundcheck! #festival #music",
+          "audio_track": "Original Sound - Alexia M.",
+          "views": 430000,
+          "likes": 34200,
+          "comments_count": 412,
+          "shares": 2850,
+          "sample_comments": [
+            { "text": "Ne vedem în față la scenă la Beach Please!!", "likes": 84 },
+            { "text": "Ce energie nebună ai pe scenă 🔥", "likes": 51 }
+          ]
+        }
+      },
+      {
+        "id": "ig_post_002",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_alexia_02",
+          "media_type": "REEL",
+          "posted_at": "2026-11-29T19:15:00Z",
+          "caption": "Backstage vibe check înainte de concertul din weekend ⚡ #nightlife #urbanpop",
+          "audio_track": "Midnight Pulse - DJ Kairo",
+          "views": 390000,
+          "likes": 31800,
+          "comments_count": 378,
+          "shares": 2410,
+          "sample_comments": [
+            { "text": "Drop-ul ăsta rupe la festival!", "likes": 62 },
+            { "text": "Vin cu toată gașca la Costinești vara asta!", "likes": 39 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_002",
+    "handle": "@vlad.beats",
+    "name": "Vlad Ionescu",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:01:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "DJ & Producer | Trap / Electronic sets across Romania",
+      "followers": 142000,
+      "avg_views": 325000,
+      "avg_likes": 26500,
+      "avg_comments": 310,
+      "avg_shares": 2200,
+      "engagement_rate": 7.9,
+      "category": "DJ & Nightlife",
+      "audience": "Gen Z & Millennials 18-26, România, clubbing & festival",
+      "tone_of_voice": "Dinamic, hype, rapid-cut storytelling",
+      "brand_fit_tags": ["festival", "nightlife", "music", "energy", "dj"],
+      "rate_card_eur": 3000
+    },
+    "posts": [
+      {
+        "id": "ig_post_003",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_vlad_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-22T21:00:00Z",
+          "caption": "POV: ai 30 de secunde până urci pe mainstage la festival 🎧 #beachplease #djlife",
+          "audio_track": "Original Sound - Vlad Beats",
+          "views": 355000,
+          "likes": 28900,
+          "comments_count": 340,
+          "shares": 2600,
+          "sample_comments": [
+            { "text": "Setul tău de la Beach Please a fost ireal!", "likes": 95 },
+            { "text": "Asta e energia de care avem nevoie!", "likes": 44 }
+          ]
+        }
+      },
+      {
+        "id": "ig_post_004",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_vlad_02",
+          "media_type": "REEL",
+          "posted_at": "2026-12-01T18:45:00Z",
+          "caption": "Cum pregătesc playlistul pentru nopțile de vară 🔥 #muzica #energie",
+          "audio_track": "Bassline 2026 - Vlad Beats",
+          "views": 295000,
+          "likes": 24100,
+          "comments_count": 280,
+          "shares": 1800,
+          "sample_comments": [
+            { "text": "Pune-o și pe aia cu trap românesc!", "likes": 33 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_003",
+    "handle": "@mara.streetwear",
+    "name": "Mara Dumitrescu",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:02:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Festival fits, streetwear & GRWM | Bucharest",
+      "followers": 118000,
+      "avg_views": 260000,
+      "avg_likes": 21400,
+      "avg_comments": 265,
+      "avg_shares": 1750,
+      "engagement_rate": 7.1,
+      "category": "Fashion & Festival Lifestyle",
+      "audience": "Gen Z 16-24, România, streetwear & festival outfits",
+      "tone_of_voice": "Prietenos, energic, estetic urban",
+      "brand_fit_tags": ["festival", "streetwear", "genz", "lifestyle"],
+      "rate_card_eur": 2500
+    },
+    "posts": [
+      {
+        "id": "ig_post_005",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_mara_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-25T16:00:00Z",
+          "caption": "GRWM pentru 3 zile de festival la mare! Ce outfit alegi? 🌊 #festival #beachplease",
+          "audio_track": "Summer Bounce - Urban Mix",
+          "views": 280000,
+          "likes": 23100,
+          "comments_count": 290,
+          "shares": 1950,
+          "sample_comments": [
+            { "text": "Outfitul 2 e perfect pentru Beach Please!", "likes": 71 },
+            { "text": "Ador vibe-ul tău mereu super energic!", "likes": 28 }
+          ]
+        }
+      },
+      {
+        "id": "ig_post_006",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_mara_02",
+          "media_type": "REEL",
+          "posted_at": "2026-12-03T15:20:00Z",
+          "caption": "3 accesorii fără de care nu plec la niciun concert vara asta ✨ #muzica #streetwear",
+          "audio_track": "Original Sound - Mara D.",
+          "views": 240000,
+          "likes": 19700,
+          "comments_count": 240,
+          "shares": 1550,
+          "sample_comments": [
+            { "text": "Salvăm pentru Costinești!", "likes": 45 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_004",
+    "handle": "@radu.comedy",
+    "name": "Radu Popescu",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:03:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Sketch-uri zilnice despre viața de student & festivaluri",
+      "followers": 210000,
+      "avg_views": 480000,
+      "avg_likes": 41000,
+      "avg_comments": 590,
+      "avg_shares": 5400,
+      "engagement_rate": 9.2,
+      "category": "Comedy & Entertainment",
+      "audience": "Gen Z 16-25, România, umor & campus life",
+      "tone_of_voice": "Amuzant, spontan, direct-to-camera",
+      "brand_fit_tags": ["comedy", "festival", "genz", "energy"],
+      "rate_card_eur": 3800
+    },
+    "posts": [
+      {
+        "id": "ig_post_007",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_radu_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-27T18:00:00Z",
+          "caption": "Prietenul ăla care zice că nu rezistă până la 4 dimineața la festival 😂 #festival #nightlife",
+          "audio_track": "Original Sound - Radu Comedy",
+          "views": 510000,
+          "likes": 44200,
+          "comments_count": 640,
+          "shares": 6100,
+          "sample_comments": [
+            { "text": "Exact așa am pățit la Beach Please anul trecut 😂", "likes": 142 },
+            { "text": "Tag prietenului care adoarme înainte de headliner!", "likes": 89 }
+          ]
+        }
+      },
+      {
+        "id": "ig_post_008",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_radu_02",
+          "media_type": "REEL",
+          "posted_at": "2026-12-04T20:10:00Z",
+          "caption": "Când îți cumperi biletul la festival din primul salariu ⚡ #energie #studentlife",
+          "audio_track": "Original Sound - Radu Comedy",
+          "views": 450000,
+          "likes": 37800,
+          "comments_count": 540,
+          "shares": 4700,
+          "sample_comments": [
+            { "text": "Merită toți banii pentru vibe-ul ăla!", "likes": 67 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_005",
+    "handle": "@daria.dance",
+    "name": "Daria Stan",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:04:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Choreographer & Hip-Hop Dancer | Stage energy 24/7",
+      "followers": 95000,
+      "avg_views": 215000,
+      "avg_likes": 17800,
+      "avg_comments": 220,
+      "avg_shares": 1620,
+      "engagement_rate": 6.8,
+      "category": "Dance & Performance",
+      "audience": "Gen Z 15-23, România, dans, muzică urbană",
+      "tone_of_voice": "Exploziv, vizual, ritm alert",
+      "brand_fit_tags": ["dance", "music", "energy", "festival"],
+      "rate_card_eur": 2200
+    },
+    "posts": [
+      {
+        "id": "ig_post_009",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_daria_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-30T17:00:00Z",
+          "caption": "Coregrafie nouă pe piesa de festival a verii! 🔥 #muzica #energie #dance",
+          "audio_track": "Festival Anthem - Urban Trap",
+          "views": 230000,
+          "likes": 19100,
+          "comments_count": 245,
+          "shares": 1800,
+          "sample_comments": [
+            { "text": "Vreau să te văd pe scena principală la Beach Please!", "likes": 53 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_006",
+    "handle": "@matei.extreme",
+    "name": "Matei Gheorghe",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:05:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Skate, BMX & Adrenaline | Partnered with Monster Energy",
+      "followers": 160000,
+      "avg_views": 310000,
+      "avg_likes": 25000,
+      "avg_comments": 290,
+      "avg_shares": 1900,
+      "engagement_rate": 6.9,
+      "category": "Extreme Sports",
+      "audience": "18-26 ani, România, sporturi extreme & lifestyle",
+      "tone_of_voice": "Intens, aventuros, direct",
+      "brand_fit_tags": ["adrenaline", "energy", "sports", "competitor_risk"],
+      "rate_card_eur": 3200
+    },
+    "posts": [
+      {
+        "id": "ig_post_010",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_matei_01",
+          "media_type": "REEL",
+          "posted_at": "2026-12-02T14:30:00Z",
+          "caption": "Sesiune de skate la apus cu doza mea preferată de Monster Energy! #ad #monsterenergy",
+          "audio_track": "Skate Punk 2026",
+          "views": 310000,
+          "likes": 25000,
+          "comments_count": 290,
+          "shares": 1900,
+          "sample_comments": [
+            { "text": "Monster + skate = combinația supremă!", "likes": 48 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_007",
+    "handle": "@elena.cooking",
+    "name": "Elena Marinescu",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:06:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Rețete rapide, healthy meal prep & lifestyle calm",
+      "followers": 190000,
+      "avg_views": 290000,
+      "avg_likes": 22000,
+      "avg_comments": 310,
+      "avg_shares": 3400,
+      "engagement_rate": 6.4,
+      "category": "Food & Healthy Living",
+      "audience": "25-38 ani, România, gătit acasă & nutriție",
+      "tone_of_voice": "Calm, educativ, ASMR kitchen",
+      "brand_fit_tags": ["food", "healthy", "home", "recipes"],
+      "rate_card_eur": 2800
+    },
+    "posts": [
+      {
+        "id": "ig_post_011",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_elena_01",
+          "media_type": "REEL",
+          "posted_at": "2026-12-01T11:00:00Z",
+          "caption": "Mic dejun sănătos fără zahăr în 5 minute 🥑 #healthy #recipes",
+          "audio_track": "Soft Acoustic Morning",
+          "views": 290000,
+          "likes": 22000,
+          "comments_count": 310,
+          "shares": 3400,
+          "sample_comments": [
+            { "text": "Super idee pentru pachețelul copiilor la școală!", "likes": 77 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_008",
+    "handle": "@andrei.tech",
+    "name": "Andrei Vasile",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:07:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Gadget reviews, smartphones & desk setups",
+      "followers": 82000,
+      "avg_views": 115000,
+      "avg_likes": 6200,
+      "avg_comments": 95,
+      "avg_shares": 410,
+      "engagement_rate": 4.2,
+      "category": "Tech & Gadgets",
+      "audience": "20-35 ani, România, pasionați de tehnologie",
+      "tone_of_voice": "Analitic, calm, informativ",
+      "brand_fit_tags": ["tech", "gadgets", "reviews"],
+      "rate_card_eur": 1800
+    },
+    "posts": [
+      {
+        "id": "ig_post_012",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_andrei_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-28T13:00:00Z",
+          "caption": "Top 3 căști cu noise cancelling sub 500 lei 🎧 #tech #review",
+          "audio_track": "Lo-Fi Tech Beat",
+          "views": 115000,
+          "likes": 6200,
+          "comments_count": 95,
+          "shares": 410,
+          "sample_comments": [
+            { "text": "Foarte util review-ul, mulțumesc!", "likes": 19 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_009",
+    "handle": "@bianca.travel",
+    "name": "Bianca Nistor",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:08:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "City breaks, luxury resorts & coastal sunsets",
+      "followers": 64000,
+      "avg_views": 92000,
+      "avg_likes": 5100,
+      "avg_comments": 78,
+      "avg_shares": 390,
+      "engagement_rate": 4.8,
+      "category": "Travel & Lifestyle",
+      "audience": "22-34 ani, România, travel & hospitality",
+      "tone_of_voice": "Relaxat, cinematic, inspirațional",
+      "brand_fit_tags": ["travel", "summer", "lifestyle"],
+      "rate_card_eur": 1600
+    },
+    "posts": [
+      {
+        "id": "ig_post_013",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_bianca_01",
+          "media_type": "REEL",
+          "posted_at": "2026-11-20T18:20:00Z",
+          "caption": "Apusuri de neuitat în Grecia 🌅 #travel #summer",
+          "audio_track": "Golden Hour Acoustic",
+          "views": 92000,
+          "likes": 5100,
+          "comments_count": 78,
+          "shares": 390,
+          "sample_comments": [
+            { "text": "Ce loc superb pentru relaxare!", "likes": 22 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "cr_010",
+    "handle": "@stefan.fitness",
+    "name": "Ștefan Rusu",
+    "is_oauth_live": false,
+    "created_at": "2026-12-11T10:09:00Z",
+    "profile_data": {
+      "platform": "instagram",
+      "bio": "Hybrid athlete | Gym motivation, running & festival season prep",
+      "followers": 135000,
+      "avg_views": 245000,
+      "avg_likes": 18900,
+      "avg_comments": 210,
+      "avg_shares": 1480,
+      "engagement_rate": 6.3,
+      "category": "Fitness & Energy",
+      "audience": "18-28 ani, România, fitness, lifestyle activ",
+      "tone_of_voice": "Motivațional, energic, direct-to-camera",
+      "brand_fit_tags": ["fitness", "energy", "summer", "festival"],
+      "rate_card_eur": 2600
+    },
+    "posts": [
+      {
+        "id": "ig_post_014",
+        "post_data": {
+          "permalink": "https://instagram.com/reel/demo_stefan_01",
+          "media_type": "REEL",
+          "posted_at": "2026-12-05T09:30:00Z",
+          "caption": "Pregătirea de vară începe acum — energie 100% pentru sezonul de festivaluri! ⚡ #energie #fitness",
+          "audio_track": "High Voltage Workout",
+          "views": 245000,
+          "likes": 18900,
+          "comments_count": 210,
+          "shares": 1480,
+          "sample_comments": [
+            { "text": "Ne vedem la mare la vară în cea mai bună formă!", "likes": 41 }
+          ]
+        }
+      }
+    ]
+  }
+]

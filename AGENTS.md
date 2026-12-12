@@ -85,10 +85,3 @@ Toate coloanele și cheile din JSON respectă **strict `snake_case`**:
 
 * `deliverables.audit_result.findings[].status`: `"PASS"` | `"WARN"` | `"FAIL"`
 
-## 7. Workflow obligatoriu la fiecare task
-
-1. Rulează `git pull` și verifică `docs/STATUS.md`.
-
-2. Implementează strict în folderul tău respectând `contracts/api_contract.md`.
-
-3. Adaugă 1 linie în `docs/STATUS.md` cu ora, rolul și ce ai finalizat, apoi fă `git push`.

@@ -1,0 +1,108 @@
+{
+  "health": {
+    "status": "ok",
+    "app": "CampaignOS",
+    "db": "campaign_os.db",
+    "providers": {
+      "gemini_configured": true,
+      "openai_configured": false
+    }
+  },
+  "campaigns": [
+    {
+      "id": "cmp_voltedge_2026",
+      "slug": "voltedge-beach-please-2026",
+      "brand_name": "VoltEdge Energy",
+      "title": "VoltEdge × Beach, Please! 2026 Activation",
+      "status": "ACTIVE",
+      "budget_eur": 15000,
+      "deadline_date": "2026-12-20",
+      "created_at": "2026-12-11T10:15:00Z"
+    }
+  ],
+  "campaign_detail": {
+    "campaign": {
+      "id": "cmp_voltedge_2026",
+      "slug": "voltedge-beach-please-2026",
+      "brand_name": "VoltEdge Energy",
+      "title": "VoltEdge × Beach, Please! 2026 Activation",
+      "status": "ACTIVE",
+      "budget_eur": 15000,
+      "deadline_date": "2026-12-20",
+      "raw_brief_text": "BRIEF CAMPANIE SPONSOR — VOLTEDGE ENERGY × BEACH, PLEASE! 2026\n\nBrand: VoltEdge Energy (@voltedge.ro)\nTitlu Campanie: VoltEdge × Beach, Please! 2026 Activation\nBuget total creatori: 15000 EUR\nDeadline livrabile: 2026-12-20\n\nVoltEdge Energy este partenerul oficial de energie al festivalului Beach, Please! 2026 (Costinești).",
+      "agency_brief": {
+        "min_avg_views": 150000,
+        "min_engagement_rate": 5.5,
+        "strategic_summary": "Activare Gen Z pentru lansarea VoltEdge la Beach, Please!, focus pe energie și backstage.",
+        "target_audience": "16-26 ani, România, fani festivaluri de muzică urbană",
+        "desired_vibe": "Energic, dinamic, direct-to-camera",
+        "target_keywords": ["festival", "beach please", "muzica", "energie", "nightlife"],
+        "objectives": [
+          "Awareness pe segmentul Gen Z înainte și în timpul festivalului",
+          "Asociere naturală a produsului cu atmosfera de scenă"
+        ],
+        "brand_safety_notes": "Fără creatori asociați cu branduri concurente de băuturi energizante."
+      },
+      "creator_brief": {
+        "execution_summary": "Filmează un Reel energic de 15-30s în care integrezi natural doza VoltEdge în pregătirea pentru festival.",
+        "brief_5_points": [
+          "1. Arată doza VoltEdge clar în primele 5 secunde ale clipului (minim 3s).",
+          "2. Spune natural: 'Ne vedem la scena VoltEdge de la Beach, Please!'",
+          "3. Păstrează un ritm dinamic, specific atmosferei de festival.",
+          "4. Folosește descrierea și comentariul fixat din brief.",
+          "5. Verifică fundalul: fără alte branduri de băuturi în cadru."
+        ],
+        "mandatory_rules": [
+          "Doza VoltEdge Energy vizibilă clar în cadru minim 3 secunde",
+          "Menționare verbală VoltEdge și Beach, Please!",
+          "Marcaj legal #ad sau Parteneriat Plătit",
+          "Mențiune @voltedge.ro în comentariul fixat / descriere",
+          "Fără logo-uri de băuturi concurente în fundal"
+        ],
+        "caption_template": "Energie maximă înainte de show! Ne vedem la Beach, Please! #ad #BeachPlease",
+        "pinned_comment_template": "Parteneriat plătit cu @voltedge.ro ⚡ Ne vedem la scena VoltEdge!"
+      },
+      "created_at": "2026-12-11T10:15:00Z"
+    },
+    "deliverables": [
+      {
+        "id": "del_001",
+        "campaign_id": "cmp_voltedge_2026",
+        "creator_id": "cr_001",
+        "creator_name": "Alexia M.",
+        "creator_handle": "@alexiamusic",
+        "state": "BRIEFED",
+        "assignment_data": {
+          "publish_mode": "festival_page",
+          "format": "Reel",
+          "fee_eur": 3500,
+          "match_score": 96,
+          "match_reason": "Audiență 84% Gen Z, postări recente cu comentarii organice despre Beach, Please!."
+        },
+        "submission_data": null,
+        "audit_result": null,
+        "approval_data": null,
+        "updated_at": "2026-12-11T10:15:00Z"
+      },
+      {
+        "id": "del_002",
+        "campaign_id": "cmp_voltedge_2026",
+        "creator_id": "cr_004",
+        "creator_name": "Matei Comedy",
+        "creator_handle": "@mateicomedy",
+        "state": "BRIEFED",
+        "assignment_data": {
+          "publish_mode": "creator_collab",
+          "format": "Reel",
+          "fee_eur": 3800,
+          "match_score": 93,
+          "match_reason": "Engagement 9.2% pe Gen Z, sketch-uri virale despre festivaluri."
+        },
+        "submission_data": null,
+        "audit_result": null,
+        "approval_data": null,
+        "updated_at": "2026-12-11T10:15:00Z"
+      }
+    ]
+  }
+}
