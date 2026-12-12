@@ -1,0 +1,24 @@
+# Secrete & Environment
+.env
+.env.local
+.env*.local
+*.pem
+
+# Python & SQLite
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite3
+backend/app/uploads/
+
+# Node / Next.js
+node_modules/
+frontend/app/.next/
+frontend/app/out/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
