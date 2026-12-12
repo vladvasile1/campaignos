@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 from __future__ import annotations
 
 import os
@@ -64,3 +65,30 @@ def health_check() -> HealthResponse:
             openai_configured=bool(os.getenv("OPENAI_API_KEY", "").strip()),
         ),
     )
+=======
+from contextlib import asynccontextmanager
+
+from dotenv import load_dotenv
+from fastapi import FastAPI
+
+from models.db import APP_DIR, init_db
+from routers import creators, demo
+
+
+load_dotenv(APP_DIR / ".env")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="CampaignOS",
+    lifespan=lifespan,
+)
+
+app.include_router(demo.router)
+app.include_router(creators.router)
+>>>>>>> 520db8c717f8cbcf8f4c6d22467b343972e3e99f
