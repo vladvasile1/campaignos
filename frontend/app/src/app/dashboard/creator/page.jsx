@@ -1,32 +1,490 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, UserCheck } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
+
+import {
+  get_creator,
+  get_creators,
+  USE_MOCK,
+} from "@/lib/api";
+
 import RoleSwitcher from "@/components/shared/RoleSwitcher";
 
-export default function CreatorDashboardPage() {
+import InstagramConnectCard from "@/components/creator/InstagramConnectCard";
+
+function format_number(value, suffix = "") {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—";
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <RoleSwitcher />
-      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
-            <UserCheck className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-xl font-bold text-white">Dashboard Creator</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Ecranul Creator (Instagram OAuth Sandbox, vizualizare Creator Brief &amp; Upload Draft
-            pentru Audit Multimodal) urmează să fie construit în pasul următor.
-          </p>
-          <Link
-            href="/dashboard/agency"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Înapoi la Dashboard Agenție
-          </Link>
-        </div>
-      </main>
+    new Intl.NumberFormat("ro-RO", {
+      maximumFractionDigits: 2,
+    }).format(value) + suffix
+  );
+}
+
+function safe_permalink(value) {
+  if (!value) return null;
+
+  try {
+    const url = new URL(value);
+
+    return ["https:", "http:"].includes(url.protocol)
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function MetricCard({ label, value }) {
+  return (
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+      <p className="text-sm text-slate-400">{label}</p>
+      <p className="mt-3 text-2xl font-semibold text-white">
+        {value}
+      </p>
     </div>
+  );
+}
+
+function ProfileField({ label, value }) {
+  return (
+    <div>
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className="mt-1 leading-relaxed text-slate-200">
+        {value || "Date indisponibile"}
+      </dd>
+    </div>
+  );
+}
+
+function CreatorDashboard() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search_params = useSearchParams();
+
+  const requested_creator_id =
+    search_params.get("creator_id") || "";
+
+  const [creators, set_creators] = useState([]);
+  const [creator, set_creator] = useState(null);
+  const [posts, set_posts] = useState([]);
+  const [loading, set_loading] = useState(true);
+  const [error, set_error] = useState("");
+  const [reload_key, set_reload_key] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load_profile() {
+      set_loading(true);
+      set_error("");
+      set_creator(null);
+      set_posts([]);
+
+      try {
+        const roster = await get_creators({
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        set_creators(roster.creators);
+
+        const creator_id =
+          requested_creator_id || roster.creators[0]?.id;
+
+        if (!creator_id) return;
+
+        const detail = await get_creator(creator_id, {
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        set_creator(detail.creator);
+        set_posts(detail.posts);
+      } catch (request_error) {
+        if (
+          controller.signal.aborted ||
+          request_error.name === "AbortError"
+        ) {
+          return;
+        }
+
+        set_error(
+          "Profilul nu a putut fi încărcat. Verifică selecția sau încearcă din nou."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          set_loading(false);
+        }
+      }
+    }
+
+    load_profile();
+
+    return () => controller.abort();
+  }, [requested_creator_id, reload_key]);
+
+  function refresh_profile() {
+    set_reload_key((value) => value + 1);
+  }
+
+  function select_creator(event) {
+    const creator_id = event.target.value;
+
+    if (!creator_id) return;
+
+    router.replace(
+      `${pathname}?creator_id=${encodeURIComponent(creator_id)}`,
+      { scroll: false }
+    );
+  }
+
+  const selected_creator_id =
+    creator?.id ||
+    (creators.some((item) => item.id === requested_creator_id)
+      ? requested_creator_id
+      : "");
+
+  const profile = creator?.profile_data || {};
+
+  const initials = creator?.name
+    ?.trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="text-sm font-medium text-violet-400">
+            Spațiul creatorului
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
+            Profilul tău
+          </h1>
+          <p className="mt-2 text-slate-400">
+            Identitate, performanță și potrivire pentru campanii.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={refresh_profile}
+          disabled={loading}
+          className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm transition hover:bg-slate-800 disabled:opacity-50"
+        >
+          {loading ? "Se încarcă…" : "Actualizează"}
+        </button>
+      </div>
+
+      {USE_MOCK && (
+        <div className="rounded-xl border border-amber-700/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+          Mod demonstrativ — profilurile și metricile sunt exemple.
+        </div>
+      )}
+
+      <InstagramConnectCard
+        is_connected={creator?.is_oauth_live === true}
+      />
+
+      {creators.length > 0 && (
+        <div className="max-w-md">
+          <label
+            htmlFor="creator_selector"
+            className="mb-2 block text-sm text-slate-400"
+          >
+            Creator
+          </label>
+
+          <select
+            id="creator_selector"
+            value={selected_creator_id}
+            onChange={select_creator}
+            disabled={loading}
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white outline-none focus:border-violet-500"
+          >
+            <option value="" disabled>
+              Selectează un creator
+            </option>
+
+            {creators.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.handle}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {loading ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-slate-400"
+        >
+          Se încarcă profilul creatorului…
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-900 bg-rose-950/20 p-7"
+        >
+          <p className="text-rose-200">{error}</p>
+
+          <button
+            type="button"
+            onClick={refresh_profile}
+            className="mt-4 rounded-lg bg-rose-900/60 px-4 py-2 text-sm text-white"
+          >
+            Încearcă din nou
+          </button>
+        </div>
+      ) : !creator ? (
+        <div className="rounded-3xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-16 text-center">
+          <div
+            aria-hidden="true"
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-500/10 text-xl font-semibold text-violet-300"
+          >
+            CR
+          </div>
+
+          <h2 className="mt-5 text-xl font-semibold text-white">
+            Niciun creator disponibil încă
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-lg leading-relaxed text-slate-400">
+            Profilurile vor apărea aici după asocierea unui cont
+            Instagram sau adăugarea creatorilor demonstrativi.
+          </p>
+        </div>
+      ) : (
+        <>
+          <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
+            <div className="flex flex-wrap items-start gap-5">
+              <div
+                aria-hidden="true"
+                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-2xl font-semibold text-violet-200"
+              >
+                {initials || "CR"}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-2xl font-semibold text-white">
+                    {creator.name}
+                  </h2>
+
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      creator.is_oauth_live
+                        ? "bg-emerald-500/10 text-emerald-300"
+                        : "bg-amber-500/10 text-amber-300"
+                    }`}
+                  >
+                    {creator.is_oauth_live
+                      ? "Instagram conectat"
+                      : "Profil demonstrativ"}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-violet-300">
+                  {creator.handle}
+                  {profile.platform ? ` · ${profile.platform}` : ""}
+                </p>
+
+                <p className="mt-4 whitespace-pre-wrap leading-relaxed text-slate-400">
+                  {profile.bio || "Biografia nu este disponibilă."}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section
+            aria-label="Metricile creatorului"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <MetricCard
+              label="Urmăritori"
+              value={format_number(profile.followers)}
+            />
+            <MetricCard
+              label="Vizualizări medii"
+              value={format_number(profile.avg_views)}
+            />
+            <MetricCard
+              label="Engagement"
+              value={format_number(profile.engagement_rate, "%")}
+            />
+            <MetricCard
+              label="Tarif / colaborare"
+              value={format_number(profile.rate_card_eur, " €")}
+            />
+          </section>
+
+          <section className="grid gap-4 sm:grid-cols-3">
+            <MetricCard
+              label="Like-uri medii"
+              value={format_number(profile.avg_likes)}
+            />
+            <MetricCard
+              label="Comentarii medii"
+              value={format_number(profile.avg_comments)}
+            />
+            <MetricCard
+              label="Distribuiri medii"
+              value={format_number(profile.avg_shares)}
+            />
+          </section>
+
+          <section className="grid gap-5 lg:grid-cols-2">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+              <h2 className="text-lg font-semibold text-white">
+                Profil și audiență
+              </h2>
+
+              <dl className="mt-5 space-y-5">
+                <ProfileField
+                  label="Categorie"
+                  value={profile.category}
+                />
+                <ProfileField
+                  label="Audiență"
+                  value={profile.audience}
+                />
+                <ProfileField
+                  label="Ton și stil"
+                  value={profile.tone_of_voice}
+                />
+              </dl>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+              <h2 className="text-lg font-semibold text-white">
+                Potrivire pentru branduri
+              </h2>
+
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                Temele și interesele relevante pentru selecția
+                în campanii.
+              </p>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                {profile.brand_fit_tags?.length ? (
+                  profile.brand_fit_tags.map((tag, index) => (
+                    <span
+                      key={`${tag}-${index}`}
+                      className="rounded-full border border-violet-500/20 bg-violet-500/10 px-3 py-1.5 text-sm text-violet-200"
+                    >
+                      {tag}
+                    </span>
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Date indisponibile
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+            <h2 className="text-lg font-semibold text-white">
+              Postări
+            </h2>
+
+            {!posts.length ? (
+              <p className="mt-4 text-slate-400">
+                Nu există postări disponibile pentru acest profil.
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                {posts.map((post) => {
+                  const post_data = post.post_data || {};
+                  const permalink = safe_permalink(
+                    post_data.permalink
+                  );
+
+                  return (
+                    <article
+                      key={post.id}
+                      className="rounded-xl border border-slate-800 bg-slate-950/50 p-5"
+                    >
+                      <p className="text-xs font-medium uppercase tracking-wide text-violet-300">
+                        {post_data.media_type || "Postare"}
+                      </p>
+
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+                        {post_data.caption || "Fără descriere"}
+                      </p>
+
+                      <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                        {[
+                          ["Vizualizări", post_data.views],
+                          ["Like-uri", post_data.likes],
+                          ["Comentarii", post_data.comments_count],
+                          ["Distribuiri", post_data.shares],
+                        ].map(([label, value]) => (
+                          <div key={label}>
+                            <dt className="text-slate-500">
+                              {label}
+                            </dt>
+                            <dd className="mt-1 text-slate-200">
+                              {format_number(value)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      {permalink && (
+                        <a
+                          href={permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-5 inline-block text-sm text-violet-300 hover:text-violet-200"
+                        >
+                          Deschide postarea ↗
+                        </a>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function CreatorPage() {
+  return (
+    <>
+      <RoleSwitcher />
+
+      <main className="mx-auto min-h-[75vh] max-w-6xl px-5 py-10">
+        <Suspense
+          fallback={
+            <p role="status" className="text-slate-400">
+              Se încarcă profilul…
+            </p>
+          }
+        >
+          <CreatorDashboard />
+        </Suspense>
+      </main>
+    </>
   );
 }

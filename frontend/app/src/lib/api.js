@@ -1,167 +1,286 @@
-import mockData from "@/lib/mock_data.json";
+import mock_data from "./mock_data.json";
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
+export const USE_MOCK =
+  process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
-function resolveApiBaseUrl() {
-  const envUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "").trim();
-  if (envUrl) {
-    return envUrl.replace(/\/+$/, "");
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || "/api"
+).replace(/\/+$/, "");
+
+function mock_request(path, options) {
+  if (options.signal?.aborted) {
+    throw new DOMException("Request aborted", "AbortError");
   }
-  if (typeof window !== "undefined") {
-    const { hostname, protocol } = window.location;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return `${protocol}//${hostname}:8000`;
+
+  const method = (options.method || "GET").toUpperCase();
+
+  if (method === "GET" && path === "/health") {
+    return mock_data.health;
+  }
+
+  if (method === "GET" && path === "/creators") {
+    return { creators: mock_data.creators || [] };
+  }
+
+  if (method === "GET" && path.startsWith("/creators/")) {
+    const creator_id = decodeURIComponent(
+      path.slice("/creators/".length)
+    );
+
+    const creator = (mock_data.creators || []).find(
+      (item) => item.id === creator_id
+    );
+
+    if (!creator) {
+      throw new Error("Creatorul solicitat nu a fost găsit.");
     }
-    return "";
+
+    return {
+      creator,
+      posts: (mock_data.posts || []).filter(
+        (post) => post.creator_id === creator_id
+      ),
+    };
   }
-  return "http://localhost:8000";
+
+  if (method === "GET" && path === "/campaigns") {
+    return { campaigns: mock_data.campaigns || [] };
+  }
+
+  if (method === "GET" && path.startsWith("/campaigns/")) {
+    const slug = decodeURIComponent(
+      path.slice("/campaigns/".length)
+    );
+
+    if (slug !== mock_data.campaign_detail?.campaign?.slug) {
+      throw new Error("Campania solicitată nu a fost găsită.");
+    }
+
+    return mock_data.campaign_detail;
+  }
+
+  if (
+    method === "POST" &&
+    ["/campaigns/parse-brief", "/campaigns/demo-brief"].includes(path)
+  ) {
+    return mock_data.campaign_detail;
+  }
+
+  if (method === "POST" && path === "/demo/reset") {
+    return {
+      status: "reset_ok",
+      default_slug: mock_data.campaign_detail.campaign.slug,
+    };
+  }
+
+  const deliverable_match = path.match(
+    /^\/deliverables\/([^/]+)\/(assignment|approve|logs)$/
+  );
+
+  if (deliverable_match) {
+    const deliverable_id = decodeURIComponent(
+      deliverable_match[1]
+    );
+
+    const action = deliverable_match[2];
+
+    if (method === "GET" && action === "logs") {
+      return { logs: [] };
+    }
+
+    const existing = (
+      mock_data.campaign_detail?.deliverables || []
+    ).find((item) => item.id === deliverable_id);
+
+    if (!existing) {
+      throw new Error("Livrabilul solicitat nu a fost găsit.");
+    }
+
+    const payload =
+      typeof options.body === "string"
+        ? JSON.parse(options.body)
+        : {};
+
+    if (method === "PATCH" && action === "assignment") {
+      return {
+        ...existing,
+        assignment_data: {
+          ...existing.assignment_data,
+          ...payload,
+        },
+      };
+    }
+
+    if (method === "POST" && action === "approve") {
+      const approved = payload.action === "approve";
+
+      return {
+        deliverable_id,
+        new_state: approved ? "APPROVED" : "DRAFT_UPLOADED",
+        approval_data: approved
+          ? {
+              approval_hash:
+                "8f4b2e19c7a04d3b91a6e2d5c4f8a1b7e3c9d0a2f5b8e1c4d7a0b3e6f9c2a5d8",
+              approved_at: new Date().toISOString(),
+              review_comment: payload.review_comment || "",
+            }
+          : null,
+      };
+    }
+  }
+
+  throw new Error(
+    "Această acțiune nu este disponibilă în modul demonstrativ."
+  );
 }
 
-async function requestJson(path, options = {}) {
-  const baseUrl = resolveApiBaseUrl();
-  const url = `${baseUrl}${path}`;
+export async function api_request(path, options = {}) {
+  const relative_path = path.startsWith("/api/")
+    ? path.slice(4)
+    : path;
 
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(options.headers || {}),
-    },
-  });
+  if (USE_MOCK) {
+    return mock_request(relative_path, options);
+  }
+
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+
+  if (
+    typeof options.body === "string" &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(
+    `${API_BASE}${relative_path}`,
+    {
+      ...options,
+      headers,
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    let errorDetail = `HTTP ${response.status}`;
+    let message =
+      `Datele nu au putut fi încărcate (HTTP ${response.status}).`;
+
     try {
       const payload = await response.json();
-      if (payload && typeof payload.detail === "string") {
-        errorDetail = payload.detail;
-      } else if (payload && payload.detail) {
-        errorDetail = JSON.stringify(payload.detail);
+
+      if (typeof payload.detail === "string") {
+        message = payload.detail;
       }
     } catch {
-      const text = await response.text().catch(() => "");
-      if (text) errorDetail = text;
+      // Păstrăm mesajul general dacă răspunsul nu este JSON.
     }
-    throw new Error(errorDetail);
+
+    throw new Error(message);
+  }
+
+  if (response.status === 204) {
+    return null;
   }
 
   return response.json();
 }
 
-export async function getHealth() {
-  if (USE_MOCK) {
-    return mockData.health;
-  }
-  return requestJson("/api/health", { method: "GET" });
+export function get_creators(options = {}) {
+  return api_request("/creators", options);
 }
 
-export async function getCampaigns() {
-  if (USE_MOCK) {
-    return { campaigns: mockData.campaigns };
-  }
-  return requestJson("/api/campaigns", { method: "GET" });
+export const getCreators = get_creators;
+
+export function get_creator(creator_id, options = {}) {
+  return api_request(
+    `/creators/${encodeURIComponent(creator_id)}`,
+    options
+  );
 }
 
-export async function getCampaignBySlug(slug) {
-  if (USE_MOCK) {
-    return mockData.campaign_detail;
-  }
-  return requestJson(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "GET" });
+export function get_instagram_login_url() {
+  return `${API_BASE}/auth/instagram/login`;
 }
 
-export async function parseBrief({ brief_text, brief_file, deadline_date }) {
-  if (USE_MOCK) {
-    return mockData.campaign_detail;
+export function getHealth() {
+  return api_request("/health");
+}
+
+export function getCampaigns() {
+  return api_request("/campaigns");
+}
+
+export function getCampaignBySlug(slug) {
+  return api_request(
+    `/campaigns/${encodeURIComponent(slug)}`
+  );
+}
+
+export function parseBrief({
+  brief_text,
+  brief_file,
+  deadline_date,
+}) {
+  const form_data = new FormData();
+
+  if (brief_text?.trim()) {
+    form_data.append("brief_text", brief_text.trim());
   }
 
-  const formData = new FormData();
-  if (brief_text && brief_text.trim()) {
-    formData.append("brief_text", brief_text.trim());
-  }
   if (brief_file) {
-    formData.append("brief_file", brief_file);
-  }
-  if (deadline_date && deadline_date.trim()) {
-    formData.append("deadline_date", deadline_date.trim());
+    form_data.append("brief_file", brief_file);
   }
 
-  return requestJson("/api/campaigns/parse-brief", {
+  if (deadline_date?.trim()) {
+    form_data.append("deadline_date", deadline_date.trim());
+  }
+
+  return api_request("/campaigns/parse-brief", {
     method: "POST",
-    body: formData,
+    body: form_data,
   });
 }
 
-export async function loadDemoBrief() {
-  if (USE_MOCK) {
-    return mockData.campaign_detail;
-  }
-  return requestJson("/api/campaigns/demo-brief", {
+export function loadDemoBrief() {
+  return api_request("/campaigns/demo-brief", {
     method: "POST",
     body: JSON.stringify({}),
   });
 }
 
-export async function updateDeliverableAssignment(deliverable_id, payload) {
-  if (USE_MOCK) {
-    const existing = mockData.campaign_detail.deliverables.find((d) => d.id === deliverable_id);
-    if (!existing) throw new Error("Deliverable not found in mock data");
-    return {
-      ...existing,
-      assignment_data: {
-        ...existing.assignment_data,
-        ...payload,
-      },
-    };
-  }
-  return requestJson(`/api/deliverables/${encodeURIComponent(deliverable_id)}/assignment`, {
-    method: "PATCH",
-    body: JSON.stringify(payload),
-  });
+export function updateDeliverableAssignment(
+  deliverable_id,
+  payload
+) {
+  return api_request(
+    `/deliverables/${encodeURIComponent(deliverable_id)}/assignment`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
-export async function approveDeliverable(deliverable_id, payload) {
-  if (USE_MOCK) {
-    return {
-      deliverable_id,
-      new_state: payload.action === "approve" ? "APPROVED" : "DRAFT_UPLOADED",
-      approval_data:
-        payload.action === "approve"
-          ? {
-              approval_hash: "8f4b2e19c7a04d3b91a6e2d5c4f8a1b7e3c9d0a2f5b8e1c4d7a0b3e6f9c2a5d8",
-              approved_at: new Date().toISOString(),
-              review_comment: payload.review_comment || "",
-            }
-          : null,
-    };
-  }
-  return requestJson(`/api/deliverables/${encodeURIComponent(deliverable_id)}/approve`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+export function approveDeliverable(deliverable_id, payload) {
+  return api_request(
+    `/deliverables/${encodeURIComponent(deliverable_id)}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
-export async function getDeliverableLogs(deliverable_id) {
-  if (USE_MOCK) {
-    return { logs: [] };
-  }
-  return requestJson(`/api/deliverables/${encodeURIComponent(deliverable_id)}/logs`, {
-    method: "GET",
-  });
+export function getDeliverableLogs(deliverable_id) {
+  return api_request(
+    `/deliverables/${encodeURIComponent(deliverable_id)}/logs`
+  );
 }
 
-export async function resetDemo() {
-  if (USE_MOCK) {
-    return { status: "reset_ok", default_slug: "voltedge-beach-please-2026" };
-  }
-  return requestJson("/api/demo/reset", {
+export function resetDemo() {
+  return api_request("/demo/reset", {
     method: "POST",
     body: JSON.stringify({}),
   });
-}
-
-export async function getCreators() {
-  if (USE_MOCK) {
-    return { creators: [] };
-  }
-  return requestJson("/api/creators", { method: "GET" });
 }

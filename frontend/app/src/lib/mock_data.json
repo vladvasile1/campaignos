@@ -104,5 +104,30 @@
         "updated_at": "2026-12-11T10:15:00Z"
       }
     ]
-  }
+  },
+  "creators": [
+    {
+      "id": "cr_001",
+      "handle": "@alexiamusic",
+      "name": "Alexia M.",
+      "is_oauth_live": false,
+      "profile_data": {
+        "platform": "instagram",
+        "bio": "Profil demonstrativ pentru prezentarea CampaignOS.",
+        "followers": 185000,
+        "avg_views": 410000,
+        "avg_likes": 34200,
+        "avg_comments": 412,
+        "avg_shares": 2850,
+        "engagement_rate": 8.4,
+        "category": "Music & Festival",
+        "audience": "Gen Z 16-24, România, festival & urban pop",
+        "tone_of_voice": "Energic, autentic, direct-to-camera",
+        "brand_fit_tags": ["festival", "energy", "music", "nightlife"],
+        "rate_card_eur": 3500
+      },
+      "created_at": "2026-12-12T08:00:00Z"
+    }
+  ],
+  "posts": []
 }

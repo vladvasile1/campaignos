@@ -1,0 +1,6 @@
+app/node_modules/
+app/.next/
+app/out/
+app/.env
+app/.env.*
+**/*.log
